@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
+import { Effect, Layer, Schema } from 'effect'
+import * as Accounts from './accounts'
+import { writePrivateJson } from './config'
+import * as Email from './email'
+import { makeHandler } from './http'
+import * as Log from './log'
+import { allowedPeer, clientAddress, parseRange, type Range } from './network'
+import * as Pushes from './pushes'
+import * as SqlBun from './sql-bun'
+
+export interface Options {
+	readonly database: string
+	readonly hostname: string
+	readonly port: number
+	readonly remote: 'none' | 'tailnet'
+	readonly trustedProxies: ReadonlyArray<string>
+	readonly email: Email.Options
+	readonly version: string
+	/** As the service: write the registration file `papaya-sync service status` reads */
+	readonly registration?: string | undefined
+	/** Called once listening, with the address (tests use port 0 and read it here) */
+	readonly onReady?: ((url: string) => void) | undefined
+	readonly now?: () => number
+}
+
+export class CannotListen extends Schema.TaggedError<CannotListen>()('CannotListen', {
+	message: Schema.String,
+}) {}
+
+const forbidden = () =>
+	new Response(JSON.stringify({ error: 'Forbidden', message: 'Not allowed from this network' }), {
+		status: 403,
+		headers: { 'content-type': 'application/json; charset=utf-8' },
+	})
+
+/** Remove the registration file only if it still describes this process */
+const removeRegistration = (file: string, id: string) =>
+	Effect.promise(async () => {
+		const raw = await readFile(file, 'utf8').catch(() => undefined)
+		try {
+			if (raw === undefined || (JSON.parse(raw) as { id?: unknown }).id !== id) return
+		} catch {
+			return
+		}
+		await rm(file, { force: true })
+	})
+
+/** The services the API needs, on one database */
+export const appLayer = (options: Pick<Options, 'database' | 'email' | 'now'>) =>
+	Layer.mergeAll(Accounts.layer({ now: options.now }), Pushes.layer({ now: options.now })).pipe(
+		Layer.provide(Email.layer(options.email)),
+		Layer.provide(SqlBun.layer(options.database)),
+	)
+
+/** Listen until interrupted (Ctrl-C, or systemd stopping the unit) */
+export const run = (options: Options) =>
+	Effect.gen(function* () {
+		const proxies: Range[] = []
+		for (const entry of options.trustedProxies) {
+			const range = parseRange(entry)
+			if (range) proxies.push(range)
+			else
+				Log.warn('ignoring a trusted proxy that is not an address or range', {
+					range: entry,
+				})
+		}
+		const policy = { remote: options.remote, proxies }
+		const services = yield* Layer.build(appLayer(options))
+		const handle = makeHandler()
+		const run = Effect.runPromiseWith(services)
+
+		const server = yield* Effect.acquireRelease(
+			Effect.try({
+				try: () =>
+					Bun.serve({
+						hostname: options.hostname,
+						port: options.port,
+						maxRequestBodySize: 16 * 1024 * 1024,
+						fetch(request, server) {
+							const peer = server.requestIP(request)?.address
+							const client = clientAddress(
+								peer,
+								request.headers.get('x-forwarded-for'),
+								policy,
+							)
+							if (!allowedPeer(client, policy)) return forbidden()
+							return run(handle(request, { client, version: options.version }))
+						},
+					}),
+				catch: (error) =>
+					new CannotListen({
+						message:
+							(error as { code?: string }).code === 'EADDRINUSE'
+								? `Port ${options.port} is already in use (is papaya-sync already running?)`
+								: `Couldn't listen on ${options.hostname}:${options.port}: ${String(error)}`,
+					}),
+			}),
+			(server) => Effect.promise(() => server.stop(true)),
+		)
+		const url = `http://${options.hostname === '0.0.0.0' ? '127.0.0.1' : options.hostname}:${server.port}`
+
+		if (options.registration) {
+			const id = randomUUID()
+			const file = options.registration
+			yield* Effect.promise(() =>
+				writePrivateJson(file, {
+					id,
+					version: options.version,
+					url,
+					pid: process.pid,
+					started: new Date().toISOString(),
+				}),
+			)
+			yield* Effect.addFinalizer(() => removeRegistration(file, id))
+		}
+
+		Log.info('papaya-sync ready', { url, remote: options.remote, version: options.version })
+		options.onReady?.(url)
+		return yield* Effect.never
+	})

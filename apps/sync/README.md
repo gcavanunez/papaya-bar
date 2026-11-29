@@ -1,0 +1,94 @@
+# papaya-sync
+
+Where each of your browsers pushes its Papaya library, and looks at the others'. It works like
+`git push`: every browser is its own project, pushes only as itself, and reads the other browsers'
+pushes. Nothing is merged, and every push is kept.
+
+It runs on Bun with SQLite: at home on hl-mango as a systemd user service (port 28018), and later
+on Cloudflare from the same code.
+
+## Run it here
+
+```sh
+pnpm install
+cd apps/sync
+PAPAYA_SYNC_EMAIL_OUTBOX=/tmp/papaya-outbox.jsonl bun bin/papaya-sync serve   # codes land in the outbox
+bun bin/papaya-sync users add you@example.com
+bun test                                                                      # 29 tests
+```
+
+Data lives in `~/.local/share/papaya-sync/papaya-sync.db`, settings in
+`~/.config/papaya-sync/service.json` (0600). Set `PAPAYA_SYNC_CONFIG_DIR`, `PAPAYA_SYNC_DATA_DIR` and
+`PAPAYA_SYNC_STATE_DIR` to keep a test instance apart.
+
+## The command line
+
+| Command                                           | What it does                                                                            |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `serve [--service] [--port] [--hostname]`         | Run the service in the foreground; `--service` writes the registration file             |
+| `users list \| add <email> \| remove <email>`     | The allowlist. Removing someone signs out their browsers and keeps their pushes         |
+| `browsers list \| revoke <id> [--user <email>]`   | Someone's browsers and their latest push; sign one out at once                          |
+| `service status`                                  | Running or not, where, and what it holds                                                |
+| `service install \| uninstall`                    | The systemd user unit (`systemd/papaya-sync.service`)                                   |
+| `service remote <none\|tailnet>`                  | This machine only, or your tailnet too                                                  |
+| `service proxies <range…> \| --clear`             | Which reverse proxies' X-Forwarded-For to believe (Caddy: `172.19.255.250`)             |
+| `service url <url>`                               | Where your browsers reach it                                                            |
+| `service email --from <sender> --key-from <file>` | Resend; the file holds the key, or JSON with `resendApiKey` |
+
+The admin commands change the database directly (safe while the service runs), so there is no
+admin password and nothing to manage over the network.
+
+## Signing in
+
+People on the allowlist ask for a 6-character code, emailed through
+Resend, and type it in Papaya. Codes last 15 minutes, work once and only for the request they were
+sent for; five wrong tries burn one, and an address gets five per 15 minutes. An address off the
+list gets the same answer and no email. A right code gives that browser its own token (`pb_…`),
+returned once and stored only as its SHA-256; every other request carries it as
+`Authorization: Bearer pb_…`.
+
+## The API
+
+JSON in and out. Errors are `{ error, message, … }` with a status: 400 `InvalidInput` or
+`CodeRejected` (with `final`), 401 `Unauthorized`, 403 off the network, 404 `NotFound`, 409
+`StalePush` (with `head`) or `MissingEntries` (with `missing`), 413 `TooLarge` (bodies over 8 MB),
+429 `TooManyRequests`, 502 `EmailError`. Any origin may call it (CORS `*`): nothing is a cookie.
+
+| Request                                       | Body → answer                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `GET /api/info`                               | → `{ service, version }`                                                                         |
+| `POST /api/auth/code`                         | `{ email, browser: { name } }` → `{ pending, expires }`                                          |
+| `POST /api/auth/verify`                       | `{ pending, code, browser: { id, name } }` → `{ token, user, browser }`                          |
+| `GET /api/auth`                               | → `{ user, browser }`                                                                            |
+| `DELETE /api/auth`                            | Sign this browser out                                                                            |
+| `GET /api/browsers`                           | → this account's browsers, this one first, each with its latest push (`head`)                    |
+| `DELETE /api/browsers/:id`                    | Sign another browser out                                                                         |
+| `GET /api/browsers/:id/pushes?before=&limit=` | → its pushes, newest first                                                                       |
+| `GET /api/pushes/:id`                         | → `{ push, index }`                                                                              |
+| `POST /api/entries/missing`                   | `{ ids }` → `{ missing }`: the saved tabs the server hasn't got                                  |
+| `POST /api/entries`                           | `{ entries: { id: content } }` → `{ stored, kept }`                                              |
+| `POST /api/entries/read`                      | `{ ids }` → `{ entries, missing }`                                                               |
+| `POST /api/pushes`                            | `{ parent, name, epoch, revision, schemaVersion, openSessionId, entries, index }` → 201 the push |
+
+A push goes as git sends one: ask which saved tabs are missing, upload them (in batches under
+8 MB), then commit. The commit names its `parent`, the push it follows; if that isn't the browser's
+latest (a copied profile pushed in between) it's refused with `StalePush`, and if it refers to
+saved tabs not uploaded yet, with `MissingEntries`. Saved tabs never change, so one uploaded twice
+keeps the first.
+
+## How pushes are kept
+
+Saved tabs are stored once per account, by id, gzipped. A push stores its index as the change from
+the push before (rows replaced or gone), with the whole index every 32 pushes, or when the change
+isn't under half of it, so reading any push replays at most 31 changes. The server doesn't read the
+rows, so it keeps working whatever the library's schema becomes.
+
+## Cloudflare later
+
+Everything but the Bun shell is shared. The seams:
+
+- Storage: `src/sql.ts`, four synchronous calls; `src/sql-bun.ts` runs them on bun:sqlite. A
+  Durable Object's SQLite is synchronous too.
+- Email: `src/email.ts`, Resend over `fetch`.
+- HTTP: `src/http.ts` is a `Request → Response` handler; `src/server.ts` wraps it in Bun.serve with
+  the tailnet rule (`src/network.ts`), which a Worker wouldn't use.

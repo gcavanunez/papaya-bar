@@ -1,0 +1,19 @@
+[Unit]
+Description=Papaya sync: where each of your browsers pushes its library
+Documentation=https://github.com/gcavanunez/papaya-bar/tree/main/apps/sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+Environment="PATH=%h/.bun/bin:%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=%h/.bun/bin/papaya-sync serve --service
+# Effect exits 130 when a signal interrupts it; that's a clean stop, not a failure
+SuccessExitStatus=130
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

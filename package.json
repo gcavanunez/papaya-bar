@@ -6,9 +6,8 @@
 		"dev": "pnpm -r --parallel dev",
 		"dev:ext": "pnpm --filter extension dev",
 		"dev:dash": "pnpm --filter dashboard dev",
-		"dev:server": "pnpm --filter server dev",
+		"dev:sync": "pnpm --filter sync dev",
 		"build": "pnpm --filter dashboard build && pnpm --filter extension build",
-		"deploy": "pnpm --filter dashboard build && pnpm --filter server deploy",
 		"lint": "eslint . --fix",
 		"format": "prettier --write 'apps/*/src/**/*.{ts,vue,js}'"
 	},
