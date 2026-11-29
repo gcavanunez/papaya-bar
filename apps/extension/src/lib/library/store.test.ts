@@ -212,10 +212,10 @@ describe('setContent', () => {
 
 	it('does nothing when the content is unchanged', async () => {
 		const { lib, id } = await sessionWith('https://a.com')
-		const before = structuredClone(lib.store.getMergeableContent())
+		const before = structuredClone(lib.store.getContent())
 		const write = await setContent(lib, id, data('https://a.com'), 'always', { now: 5 })
 		expect(write).toEqual({ changed: false, checkpointId: null })
-		expect(lib.store.getMergeableContent()).toEqual(before)
+		expect(lib.store.getContent()).toEqual(before)
 		expect(await lib.blobs.ids()).toHaveLength(1)
 		// Nor for an empty session written empty
 		const empty = await createSession(lib, { name: 'E' })

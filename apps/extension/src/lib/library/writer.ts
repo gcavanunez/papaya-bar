@@ -12,6 +12,7 @@ import { importLibrary, type LibraryBackup } from './backup'
 import { COMMAND_MESSAGE, OPEN_MESSAGE, type WorkerReply } from './client'
 import type { MigrationResult } from './migrate'
 import * as groups from './groups'
+import { renameBrowser } from './identity'
 import type { LibrarySession, SessionContent } from './model'
 import { openLibrary, type WriterLibrary } from './runtime'
 import {
@@ -83,6 +84,8 @@ const commands = {
 		lib: Library,
 		a: { source: LibraryBackup | MigrationResult; mode: 'replace' | 'merge' },
 	) => importLibrary(lib, a.source, a.mode),
+	/** This browser's name, as your other browsers will see it; '' goes back to the default */
+	renameBrowser: (lib: Library, a: { name: string }) => renameBrowser(lib.device, a.name),
 }
 
 type Commands = typeof commands

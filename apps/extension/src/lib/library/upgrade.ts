@@ -3,16 +3,23 @@
  * the library opens (and after a move-in or an import writes an older shape).
  *
  * Only the background worker upgrades, but it may be stopped halfway and run the chain
- * again, and copies upgraded apart may still merge, so every link is idempotent and
- * deterministic: it only reads the index (and what is stored for this device) and
- * writes the same result every time.
+ * again, so every link is idempotent and deterministic: it only reads the index (and
+ * what is stored for this device) and writes the same result every time.
+ *
+ * The schema is about the tables. How the index is stored is persist.ts's business: an
+ * index from schemas 1 to 4 is converted from its mergeable form before it gets here.
  */
 import { makePreview, type SavedTab, type SessionContent } from './model'
+import type { StoredIndex } from './persist'
 import type { Library } from './store'
 
 export const LIBRARY_SCHEMA_VERSION = 4
-/** Where the index is kept as it was before the first upgrade, in case one goes wrong */
-export const INDEX_V1_KEY = 'library:index:v1'
+/**
+ * Where a stored index is kept as it was before an upgrade changed it, in case one goes
+ * wrong: one copy per schema it was at. (An index still in the mergeable form needs no
+ * copy: it's converted and left as it was.)
+ */
+export const INDEX_COPY_PREFIX = 'library:store:schema-'
 
 /** Each link takes the index from its version to the next, and records that it did */
 const LINKS: Record<number, (lib: Library) => Promise<void>> = {
@@ -53,11 +60,14 @@ export async function upgradeLibrary(lib: Library, options: UpgradeOptions = {})
 	for (; version < LIBRARY_SCHEMA_VERSION; version++) await LINKS[version](lib)
 }
 
-/** Copy the stored index, untouched, to INDEX_V1_KEY unless a copy is already there */
-export async function keepIndexCopy(index: unknown): Promise<void> {
-	if (index === undefined) return
-	if (INDEX_V1_KEY in (await chrome.storage.local.get(INDEX_V1_KEY))) return
-	await chrome.storage.local.set({ [INDEX_V1_KEY]: index })
+/** Copy a stored index, as it is, before upgrading it, unless its schema's copy is already there */
+export async function keepIndexCopy(index: StoredIndex): Promise<void> {
+	const [tables, values] = index.content
+	const key = INDEX_COPY_PREFIX + (Number(values.schemaVersion) || 0)
+	if (key in (await chrome.storage.local.get(key))) return
+	await chrome.storage.local.set({
+		[key]: { epoch: index.epoch, revision: index.revision, tables, values },
+	})
 }
 
 const LEGACY_VALUES = ['openSessionId', 'parkedSessionId', 'homeSessionId'] as const
@@ -106,7 +116,7 @@ async function twoToThree(lib: Library): Promise<void> {
 		const contents = new Set<string>()
 		for (const [id, row] of Object.entries(store.getTable('sessions'))) {
 			const head = text(row.headVersionId)
-			// A content written since (an interrupted upgrade, a merged copy) stays
+			// A content written since (an interrupted upgrade, say) stays
 			let content = text(row.contentId)
 			if (!content && head) {
 				if (stored.has(head)) {
@@ -156,7 +166,7 @@ function asOneGroup(tabs: SavedTab[], name: string, color: string): SessionConte
  * the group, whose content is that one group (so opening a copy brings the group back
  * into a window). The session takes the stash's id, and so does its entry, rewritten in
  * a session's shape. A stash whose entry isn't stored (or holds no tabs) is dropped, and
- * a session already made from one (an interrupted upgrade, a merged copy) stays as it is.
+ * a session already made from one (an interrupted upgrade, say) stays as it is.
  */
 async function threeToFour(lib: Library): Promise<void> {
 	const { store } = lib

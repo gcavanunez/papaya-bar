@@ -29,10 +29,19 @@ export interface DeviceState {
 	 * session's, since before it the open windows were the session by definition
 	 */
 	adoptLive: boolean
+	/** This browser, as your other browsers will know it; made when the library first opens */
+	browserId: string
+	/** "Chrome on macOS" until you name it ("MacBook") in Settings */
+	browserName: string
 }
 
 export const DEVICE_KEY = 'library:device'
-export const DEVICE_DEFAULTS: DeviceState = { openSessionId: '', adoptLive: false }
+export const DEVICE_DEFAULTS: DeviceState = {
+	openSessionId: '',
+	adoptLive: false,
+	browserId: '',
+	browserName: '',
+}
 
 /**
  * Whether this browser's windows really are the open session's tabs, so autosave may

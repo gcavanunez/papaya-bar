@@ -47,6 +47,8 @@ const needsChoice = ref(false)
 const openError = ref('')
 /** Bumps on every library change, for views that read checkpoints */
 const revision = ref(0)
+/** This browser's name, as your other browsers will see it */
+const browserName = ref('')
 let starting: Promise<Library> | null = null
 
 /** How long Chrome gets to restore a session's windows before Papaya asks */
@@ -68,6 +70,7 @@ function refresh(): void {
 	migrated.value = isMigrated(lib.value)
 	link.value = getLink(lib.value)
 	linkAt.value = lib.value.runtime.get().linkAt
+	browserName.value = lib.value.device.get().browserName
 	settleChoice()
 	revision.value++
 }
@@ -436,6 +439,11 @@ export function useLibrary() {
 		await sendCommand('moveIn', { plan: result })
 	}
 
+	/** Rename this browser; an empty name goes back to the default ("Chrome on macOS") */
+	async function renameBrowser(name: string): Promise<void> {
+		await sendCommand('renameBrowser', { name })
+	}
+
 	return {
 		ready,
 		migrated,
@@ -455,6 +463,8 @@ export function useLibrary() {
 			),
 		currentSession,
 		savedAt,
+		browserName,
+		renameBrowser,
 		homeId: HOME_ID,
 		lastUsed,
 		library: () => start(),

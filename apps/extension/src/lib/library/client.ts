@@ -1,7 +1,7 @@
 /**
  * The library for extension pages. Pages read their own copy and ask the background
  * worker, the only writer, to act. A command resolves only after this page's copy has
- * merged what the worker saved, so code after `await` sees the result.
+ * taken what the worker saved, so code after `await` sees the result.
  */
 import { followLibrary, type PageLibrary } from './runtime'
 import type { Library } from './store'

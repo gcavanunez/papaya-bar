@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import { sampleV1Store } from '@/test/libraryV1'
+import { sampleV2Store } from '@/test/libraryV2'
+import { storedLibrary } from '@/test/storedLibrary'
 import { exportLibrary } from './backup'
 import { VERSION_KEY_PREFIX } from './blobs'
 import { COMMAND_MESSAGE, createLibraryClient, type LibraryClient } from './client'
 import { planMigration } from './migrate'
 import type { SessionContent } from './model'
-import { INDEX_KEY } from './persist'
+import { INDEX_KEY, OLD_INDEX_KEY, fromMergeable } from './persist'
 import {
 	applyMigration,
 	createLibrary,
@@ -26,7 +28,8 @@ import {
 	updateSession,
 	type Library,
 } from './store'
-import { INDEX_V1_KEY } from './upgrade'
+import { DEVICE_KEY } from './state'
+import { INDEX_COPY_PREFIX } from './upgrade'
 import { createLibraryWriter, type LibraryWriter } from './writer'
 
 const OWN_PAGE = 'chrome-extension://papaya-test/index.html#/panel'
@@ -149,9 +152,7 @@ describe('commands from a page', () => {
 	it('the worker saves the index before it answers', async () => {
 		await client.getLibrary()
 		const id = await client.send('createSession', { fields: { name: 'Taxes' } })
-		const stored = createLibrary()
-		stored.store.setMergeableContent(fake.storage.get(INDEX_KEY) as never)
-		expect(getSession(stored, id)?.name).toBe('Taxes')
+		expect(getSession(storedLibrary(fake.storage), id)?.name).toBe('Taxes')
 	})
 })
 
@@ -215,23 +216,24 @@ describe("a page's copy", () => {
 		expect(listSessions(page)).toEqual([])
 	})
 
-	it('merges what is stored, never replacing what it has that is newer', async () => {
+	it('never goes back to an older index, heard late', async () => {
 		const id = await seed((lib) => createSession(lib, { name: 'First' }))
 		const page = await client.getLibrary()
 		const older = structuredClone(fake.storage.get(INDEX_KEY))
 		await client.send('updateSession', { id, fields: { name: 'Second' } })
 		const other = await client.send('createSession', { fields: { name: 'Other' } })
 
-		// An old index arrives late (a stale write, or a change heard out of order)
+		// An old index arrives late (a change heard out of order)
 		await chrome.storage.local.set({ [INDEX_KEY]: older })
 		await settle()
 		expect(getSession(page, id)?.name).toBe('Second')
 		expect(getSession(page, other)?.name).toBe('Other')
-		// The worker merged it too, and stored the result again
-		const stored = createLibrary()
-		stored.store.setMergeableContent(fake.storage.get(INDEX_KEY) as never)
-		expect(getSession(stored, id)?.name).toBe('Second')
-		expect(getSession(stored, other)?.name).toBe('Other')
+		// The worker's next save stores everything it has, and the page takes that
+		await client.send('updateSession', { id: other, fields: { name: 'Other, renamed' } })
+		for (const lib of [page, storedLibrary(fake.storage)]) {
+			expect(getSession(lib, id)?.name).toBe('Second')
+			expect(getSession(lib, other)?.name).toBe('Other, renamed')
+		}
 	})
 })
 
@@ -244,12 +246,15 @@ describe('opening', () => {
 	})
 
 	it('a failed upgrade keeps the library closed; the next open tries again', async () => {
-		fake.storage.set(INDEX_KEY, structuredClone(sampleV1Store().getMergeableContent()))
-		const stored = structuredClone(fake.storage.get(INDEX_KEY))
+		// A plain index at an older schema, whose copy can't be kept
+		const [tables, values] = fromMergeable(sampleV2Store().getMergeableContent())!
+		const stored = { epoch: 'e1', revision: 3, tables, values }
+		fake.storage.set(INDEX_KEY, structuredClone(stored))
+		const copy = INDEX_COPY_PREFIX + 2
 		const set = fake.chrome.storage.local.set
 		let full = true
 		fake.chrome.storage.local.set = async (items: Record<string, unknown>) => {
-			if (full && INDEX_V1_KEY in items) throw new Error('disk full')
+			if (full && copy in items) throw new Error('disk full')
 			return set(items)
 		}
 
@@ -257,15 +262,34 @@ describe('opening', () => {
 		await expect(writer.library()).rejects.toThrow('disk full')
 		await expect(client.send('saveCheckpoint')).rejects.toThrow('disk full')
 		await settle()
-		// Nothing was written over the old index
+		// Nothing was written over the index
 		expect(fake.storage.get(INDEX_KEY)).toEqual(stored)
-		expect(fake.storage.has(INDEX_V1_KEY)).toBe(false)
+		expect(fake.storage.has(copy)).toBe(false)
 
 		full = false
 		const page = await client.getLibrary()
 		expect(page.store.getValue('schemaVersion')).toBe(4)
-		expect(getOpenSessionId(page)).toBe('ctx-work')
-		expect(fake.storage.get(INDEX_V1_KEY)).toEqual(stored)
+		expect(fake.storage.get(copy)).toEqual(stored)
+		expect(fake.storage.get(INDEX_KEY)).toMatchObject({ epoch: 'e1', revision: 4 })
+	})
+
+	it('gives this browser an id and a name once, and renames it on request', async () => {
+		const page = await client.getLibrary()
+		const { browserId, browserName } = page.device.get()
+		expect(browserId).toMatch(/^[0-9a-f-]{36}$/)
+		expect(browserName).toBeTruthy()
+
+		await client.send('renameBrowser', { name: '  MacBook  ' })
+		expect(page.device.get()).toMatchObject({ browserId, browserName: 'MacBook' })
+		await client.send('renameBrowser', { name: '' })
+		expect(page.device.get()).toMatchObject({ browserId, browserName })
+
+		// A new worker keeps both
+		await client.send('renameBrowser', { name: 'MacBook' })
+		fake.reloadExtension()
+		const lib = await createLibraryWriter().library()
+		expect(lib.device.get()).toMatchObject({ browserId, browserName: 'MacBook' })
+		expect(fake.storage.get(DEVICE_KEY)).toMatchObject({ browserId, browserName: 'MacBook' })
 	})
 })
 
@@ -354,9 +378,7 @@ describe('what the worker stores', () => {
 		const remove = fake.chrome.storage.local.remove
 		const storedRefs: string[][] = []
 		fake.chrome.storage.local.remove = async (keys: string | string[]) => {
-			const stored = createLibrary()
-			stored.store.setMergeableContent(fake.storage.get(INDEX_KEY) as never)
-			storedRefs.push([...referencedEntries(stored)])
+			storedRefs.push([...referencedEntries(storedLibrary(fake.storage))])
 			return remove(keys)
 		}
 		// Many steps in one piece of work: nothing is deleted until the end
@@ -378,9 +400,7 @@ describe('what the worker stores', () => {
 		const lib = await writer.library()
 		// The work runs, but the worker stops before the index is stored
 		await setContent(lib, id, data('https://b.com'), 'never')
-		const stored = createLibrary()
-		stored.store.setMergeableContent(fake.storage.get(INDEX_KEY) as never)
-		for (const entry of referencedEntries(stored))
+		for (const entry of referencedEntries(storedLibrary(fake.storage)))
 			expect(fake.storage.has(VERSION_KEY_PREFIX + entry)).toBe(true)
 	})
 })
@@ -396,11 +416,7 @@ describe('when the index cannot be stored', () => {
 		}
 		return () => void (failing = false)
 	}
-	const storedIndex = () => {
-		const stored = createLibrary()
-		stored.store.setMergeableContent(fake.storage.get(INDEX_KEY) as never)
-		return stored
-	}
+	const storedIndex = () => storedLibrary(fake.storage)
 	function expectStoredIndexWhole() {
 		for (const entry of referencedEntries(storedIndex()))
 			expect(fake.storage.has(VERSION_KEY_PREFIX + entry), entry).toBe(true)
@@ -443,11 +459,12 @@ describe('when the index cannot be stored', () => {
 	})
 
 	it('an upgrade that cannot be stored keeps the library closed', async () => {
-		fake.storage.set(INDEX_KEY, structuredClone(sampleV1Store().getMergeableContent()))
-		const before = structuredClone(fake.storage.get(INDEX_KEY))
+		fake.storage.set(OLD_INDEX_KEY, structuredClone(sampleV1Store().getMergeableContent()))
+		const before = structuredClone(fake.storage.get(OLD_INDEX_KEY))
 		const fixed = failIndexWrites()
 		await expect(writer.library()).rejects.toThrow(/could not save your sessions/)
-		expect(fake.storage.get(INDEX_KEY)).toEqual(before)
+		expect(fake.storage.get(OLD_INDEX_KEY)).toEqual(before)
+		expect(fake.storage.has(INDEX_KEY)).toBe(false)
 		fixed()
 		expect((await writer.library()).store.getValue('schemaVersion')).toBe(4)
 	})

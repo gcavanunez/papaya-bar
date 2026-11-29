@@ -2,25 +2,98 @@
  * Keep the library index in chrome.storage.local, shared by every extension page and
  * the background worker.
  *
- * The worker saves its whole index after each write that changed it; pages only follow
- * it. Every copy merges (never replaces) whatever was saved: Chrome tells every page and
- * the worker when the entry changes. If merging leaves the saving copy with something
- * the saved one lacks (two copies wrote at once), it saves again, so the stored index
- * always ends up with both changes.
+ * The index is plain JSON under INDEX_KEY: its tables and values, a revision the worker
+ * raises with every write, and an epoch, new for each index started from nothing. The
+ * worker is the only writer, and stores the whole index after each piece of work that
+ * changed it. Pages follow it: they replace their copy when the stored revision goes up,
+ * or the epoch changes, so a late or repeated change never takes a page backwards.
+ *
+ * Schemas 1 to 4 kept the index as a TinyBase mergeable store under OLD_INDEX_KEY, with
+ * a mark for everything ever deleted. The worker converts it once (fromMergeable) and
+ * leaves it as it was, as the copy to go back to.
  */
-import { createCustomPersister } from 'tinybase/persisters'
-import type { MergeableChanges, MergeableContent, MergeableStore } from 'tinybase'
+import {
+	createMergeableStore,
+	type Content,
+	type MergeableContent,
+	type Store,
+	type Tables,
+	type Values,
+} from 'tinybase'
 
-export const INDEX_KEY = 'library:index'
+export const INDEX_KEY = 'library:store'
+/** Where schemas 1 to 4 kept the index, as a mergeable store */
+export const OLD_INDEX_KEY = 'library:index'
 
 type StorageListener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => void
 
-/** Tables and values hashes, which differ whenever the contents differ */
-const hashes = (content: MergeableContent | undefined) =>
-	content ? `${content[0]?.[2]}:${content[1]?.[2]}` : ''
+export interface StoredIndex {
+	/** New for an index started from nothing, so pages never compare revisions across two */
+	epoch: string
+	/** Raised by one with every write */
+	revision: number
+	content: Content
+}
 
-/** The trailing 1 marks stored content as changes, which TinyBase merges */
-const asChanges = (content: MergeableContent) => [...content, 1] as unknown as MergeableChanges
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	!!value && typeof value === 'object' && !Array.isArray(value)
+
+/** A stored index, or undefined for anything else */
+export function parseIndex(raw: unknown): StoredIndex | undefined {
+	if (!isRecord(raw)) return undefined
+	const { epoch, revision, tables, values } = raw
+	if (typeof epoch !== 'string' || typeof revision !== 'number') return undefined
+	if (!isRecord(tables) || !isRecord(values)) return undefined
+	return { epoch, revision, content: [tables as Tables, values as Values] }
+}
+
+export async function readIndex(): Promise<StoredIndex | undefined> {
+	return parseIndex((await chrome.storage.local.get(INDEX_KEY))[INDEX_KEY])
+}
+
+/**
+ * Store the whole index now. Resolves only once it is stored, and rejects if it could
+ * not be, with a message for the person.
+ */
+export async function writeIndex(store: Store, epoch: string, revision: number): Promise<void> {
+	const [tables, values] = store.getContent()
+	try {
+		await chrome.storage.local.set({ [INDEX_KEY]: { epoch, revision, tables, values } })
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error)
+		throw new Error(
+			`Papaya could not save your sessions (${reason}). It will try again with the next change.`,
+		)
+	}
+}
+
+/**
+ * Follow the stored index without ever saving it, as a page does: load it, then take
+ * every later write, and what is stored whenever asked (`pull`). An index older than the
+ * one this copy has (the same epoch, a lower or equal revision) is ignored.
+ */
+export async function followLibraryIndex(store: Store) {
+	let at: { epoch: string; revision: number } | null = null
+	const take = (raw: unknown) => {
+		const index = parseIndex(raw)
+		if (!index) return
+		if (at && index.epoch === at.epoch && index.revision <= at.revision) return
+		at = { epoch: index.epoch, revision: index.revision }
+		store.setContent(index.content)
+	}
+	const read = async () => (await chrome.storage.local.get(INDEX_KEY))[INDEX_KEY]
+	const onChanged: StorageListener = (changes, area) => {
+		if (area === 'local' && INDEX_KEY in changes) take(changes[INDEX_KEY].newValue)
+	}
+	chrome.storage.onChanged.addListener(onChanged)
+	take(await read())
+	return {
+		pull: async () => take(await read()),
+		stop: () => chrome.storage.onChanged.removeListener(onChanged),
+	}
+}
+
+// ==================== The mergeable index of schemas 1 to 4 ====================
 
 type Stamped = [unknown, ...unknown[]]
 type Stamps<T> = [Record<string, T>, ...unknown[]]
@@ -31,13 +104,13 @@ const each = <T, U>([things, ...stamps]: Stamps<T>, change: (thing: T) => U): St
 ]
 
 /**
- * An index as TinyBase wrote it, from what was stored. chrome.storage keeps JSON, which
- * turns TinyBase's mark for a deleted cell or value (`undefined`) into `null`, and TinyBase
- * reads a `null` cell that has a default as that default: a deleted session would come
- * back as an empty one, named ''. No schema here allows `null`, so each `null` is a
- * deletion again. Backup files are JSON too, and read the same way.
+ * A mergeable index as TinyBase wrote it, from what was stored. chrome.storage keeps
+ * JSON, which turns TinyBase's mark for a deleted cell or value (`undefined`) into
+ * `null`, and TinyBase reads a `null` cell that has a default as that default: a deleted
+ * session would come back as an empty one, named ''. No schema here allows `null`, so
+ * each `null` is a deletion again. Older backup files are JSON too, and read the same way.
  */
-export function fromStored(stored: unknown): MergeableContent | undefined {
+function fromStored(stored: unknown): MergeableContent | undefined {
 	if (!Array.isArray(stored) || !Array.isArray(stored[0]) || !Array.isArray(stored[1]))
 		return undefined
 	const [tables, values] = stored as [Stamps<Stamps<Stamps<Stamped>>>, Stamps<Stamped>]
@@ -48,105 +121,14 @@ export function fromStored(stored: unknown): MergeableContent | undefined {
 }
 
 /**
- * Load the stored index into the store, then save every change. `beforeSaving` runs
- * once the stored index has loaded and before anything is saved (the upgrade); if it
- * fails, nothing is saved and the store stops following storage.
- *
- * Without `autoSave`, the caller stores changes itself with `writeIndex`, so a writer
- * that changes the store in several steps stores it once and knows whether it was
- * stored; what `beforeSaving` changed is stored before this resolves, or this rejects.
+ * The plain content of a mergeable index (stored, or in an older backup file): what it
+ * holds now, without the marks for what was deleted. Tables and cells no schema declares
+ * are kept, for the upgrade to move.
  */
-export async function startLibraryPersistence(
-	store: MergeableStore,
-	beforeSaving?: () => Promise<void>,
-	options: { autoSave?: boolean } = {},
-) {
-	let saving = false
-	let persister: ReturnType<typeof createCustomPersister> | null = null
-
-	const persisterInstance = createCustomPersister(
-		store,
-		async () => fromStored((await chrome.storage.local.get(INDEX_KEY))[INDEX_KEY]),
-		async (getContent) => {
-			await chrome.storage.local.set({ [INDEX_KEY]: getContent() })
-		},
-		(listener) => {
-			const onChanged: StorageListener = (changes, area) => {
-				const saved = fromStored(changes[INDEX_KEY]?.newValue)
-				if (area !== 'local' || !saved) return
-				if (hashes(saved) === hashes(store.getMergeableContent())) return
-				listener(undefined, asChanges(saved) as Parameters<typeof listener>[1])
-				if (saving && hashes(saved) !== hashes(store.getMergeableContent()))
-					void persister?.save()
-			}
-			chrome.storage.onChanged.addListener(onChanged)
-			return onChanged
-		},
-		(onChanged: StorageListener) => chrome.storage.onChanged.removeListener(onChanged),
-		(error) => console.warn('[papaya] library storage', error),
-		2, // MergeableStoreOnly
-	)
-	persister = persisterInstance
-	await persisterInstance.startAutoLoad([{}, {}])
-	const loaded = store.getMergeableContentHashes().join()
-	const autoSave = options.autoSave ?? true
-	try {
-		await beforeSaving?.()
-		if (!autoSave && store.getMergeableContentHashes().join() !== loaded)
-			await writeIndex(store)
-	} catch (error) {
-		await persisterInstance.destroy()
-		throw error
-	}
-	saving = true
-	if (autoSave) await persisterInstance.startAutoSave()
-	return persisterInstance
-}
-
-/**
- * Store the whole index now. Unlike a TinyBase persister's `save()`, which reports
- * success whatever happened (a failed write only reaches its error handler, a save
- * asked for while it loads is skipped, and one asked for while it is busy resolves
- * before it is written), this resolves only once the index is stored, and rejects if
- * it could not be.
- */
-export async function writeIndex(store: MergeableStore): Promise<void> {
-	try {
-		await chrome.storage.local.set({ [INDEX_KEY]: store.getMergeableContent() })
-	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error)
-		throw new Error(
-			`Papaya could not save your sessions (${reason}). It will try again with the next change.`,
-		)
-	}
-}
-
-/**
- * Follow the stored index without ever saving it, as a page does: load it into a fresh
- * store, then merge every later change, and what is stored whenever asked (`pull`).
- * Merging keeps anything this copy already has that is newer, so a late or repeated
- * merge never takes the copy backwards.
- *
- * The first load replaces instead, as TinyBase's own persisters do: a fresh store
- * already holds the schema's default values, stamped as it was created, and a merge
- * would let those defaults win over older stored values.
- */
-export async function followLibraryIndex(store: MergeableStore) {
-	const read = async () => (await chrome.storage.local.get(INDEX_KEY))[INDEX_KEY]
-	const merge = (saved: unknown) => {
-		const content = fromStored(saved)
-		if (content && hashes(content) !== hashes(store.getMergeableContent()))
-			store.applyMergeableChanges(asChanges(content))
-	}
-	const onChanged: StorageListener = (changes, area) => {
-		if (area === 'local' && INDEX_KEY in changes) merge(changes[INDEX_KEY].newValue)
-	}
-
-	const first = fromStored(await read())
-	if (first) store.setMergeableContent(first)
-	chrome.storage.onChanged.addListener(onChanged)
-	const pull = async () => merge(await read())
-	// Anything saved between the first read and listening
-	await pull()
-	return { pull, stop: () => chrome.storage.onChanged.removeListener(onChanged) }
+export function fromMergeable(stored: unknown): Content | undefined {
+	const content = fromStored(stored)
+	if (!content) return undefined
+	const store = createMergeableStore()
+	store.setMergeableContent(content)
+	return store.getContent()
 }

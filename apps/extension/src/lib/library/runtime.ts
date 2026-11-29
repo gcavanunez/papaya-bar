@@ -2,9 +2,10 @@
  * Opening the library from chrome.storage: the background worker opens the one copy
  * that writes; pages open copies that follow it and cannot write.
  */
-import type { MergeableStore } from 'tinybase'
+import type { Store } from 'tinybase'
 import { chromeBlobs } from './blobs'
-import { INDEX_KEY, followLibraryIndex, startLibraryPersistence, writeIndex } from './persist'
+import { ensureIdentity } from './identity'
+import { OLD_INDEX_KEY, followLibraryIndex, fromMergeable, readIndex, writeIndex } from './persist'
 import { chromeDevice, chromeRuntime } from './state'
 import { createLibrary, releaseEntries, type Library } from './store'
 import { keepIndexCopy, upgradeLibrary } from './upgrade'
@@ -20,13 +21,15 @@ export interface WriterLibrary {
 }
 
 /**
- * The worker's library, brought up to the current schema before anything reads it. The
- * index is read as stored first, since saving rewrites it. If the upgrade fails this
- * rejects and nothing is saved, so new code never runs on an index it could not
- * upgrade; opening again tries again.
+ * The worker's library, brought up to the current schema before anything reads it, and
+ * stored before this resolves if that changed it. An index still in the mergeable form of
+ * schemas 1 to 4 is converted, and stored in the plain form; the old one stays as it was.
+ * If the upgrade fails, or what it changed can't be stored, this rejects having stored
+ * nothing, so new code never runs on an index it could not upgrade; opening again tries
+ * again.
  */
 export async function openLibrary(): Promise<WriterLibrary> {
-	const stored = (await chrome.storage.local.get(INDEX_KEY))[INDEX_KEY]
+	const stored = await readIndex()
 	const dropping = new Set<string>()
 	const lib: Library = {
 		...createLibrary(chromeBlobs(), await chromeDevice(), await chromeRuntime()),
@@ -34,35 +37,41 @@ export async function openLibrary(): Promise<WriterLibrary> {
 			for (const id of ids) dropping.add(id)
 		},
 	}
-	await startLibraryPersistence(
-		lib.store,
-		() => upgradeLibrary(lib, { keepCopy: () => keepIndexCopy(stored) }),
-		{ autoSave: false },
-	)
-	const hashes = () => lib.store.getMergeableContentHashes().join()
-	/** What the last confirmed write stored */
-	let saved = hashes()
-	return {
-		lib,
-		async save() {
-			const current = hashes()
-			if (current !== saved) {
-				// Rejects if it was not stored: the entries stay queued, and the next save tries again
-				await writeIndex(lib.store)
-				saved = current
-			}
-			if (!dropping.size) return
-			const ids = [...dropping]
-			dropping.clear()
-			// Only what the stored index still does not refer to
-			await releaseEntries({ ...lib, dropEntries: (free) => lib.blobs.delete(free) }, ids)
-		},
+	const content =
+		stored?.content ??
+		fromMergeable((await chrome.storage.local.get(OLD_INDEX_KEY))[OLD_INDEX_KEY])
+	// setContent fills in defaults on what it's given; the copy kept before an upgrade must not have them
+	if (content) lib.store.setContent(structuredClone(content))
+	const epoch = stored?.epoch ?? crypto.randomUUID()
+	let revision = stored?.revision ?? 0
+	// A converted index isn't stored in the new form yet, even if nothing else changes
+	let changed = !stored && !!content
+	lib.store.addTablesListener(() => void (changed = true))
+	lib.store.addValuesListener(() => void (changed = true))
+
+	const save = async () => {
+		if (changed) {
+			// Rejects if it was not stored: the entries stay queued, and the next save tries again
+			await writeIndex(lib.store, epoch, revision + 1)
+			revision += 1
+			changed = false
+		}
+		if (!dropping.size) return
+		const ids = [...dropping]
+		dropping.clear()
+		// Only what the stored index still does not refer to
+		await releaseEntries({ ...lib, dropEntries: (free) => lib.blobs.delete(free) }, ids)
 	}
+
+	await upgradeLibrary(lib, stored ? { keepCopy: () => keepIndexCopy(stored) } : {})
+	await save()
+	await ensureIdentity(lib.device)
+	return { lib, save }
 }
 
 export interface PageLibrary {
 	lib: Library
-	/** Merge what the worker has stored into this copy now, rather than when Chrome says */
+	/** Take what the worker has stored into this copy now, rather than when Chrome says */
 	pull(): Promise<void>
 }
 
@@ -89,9 +98,9 @@ export async function followLibrary(): Promise<PageLibrary> {
 /** Store methods that change it; anything else (reads, listeners) a page may use */
 const isWrite = (method: string) =>
 	method !== 'delListener' &&
-	/^(set|del|apply|merge|addRow$|transaction$|startTransaction$|finishTransaction$)/.test(method)
+	/^(set|del|apply|addRow$|transaction$|startTransaction$|finishTransaction$)/.test(method)
 
-function readOnlyStore(store: MergeableStore): MergeableStore {
+function readOnlyStore(store: Store): Store {
 	const methods = Object.entries(store).map(([method, fn]) => [
 		method,
 		isWrite(method)
@@ -102,5 +111,5 @@ function readOnlyStore(store: MergeableStore): MergeableStore {
 				}
 			: fn,
 	])
-	return Object.freeze(Object.fromEntries(methods)) as MergeableStore
+	return Object.freeze(Object.fromEntries(methods)) as Store
 }

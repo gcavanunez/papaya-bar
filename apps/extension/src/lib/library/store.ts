@@ -1,16 +1,16 @@
 /**
  * The library: sessions, their content and their checkpoints.
  *
- * The index (sessions and their checkpoints) is a TinyBase MergeableStore, so
- * copies in different pages and the background worker merge instead of overwriting each
- * other. Contents (a session's tabs, a checkpoint's) live in `blobs`,
- * one entry each, so the index stays small. Every entry has exactly one owner, so an
+ * The index (sessions and their checkpoints) is a plain TinyBase store. The background
+ * worker is its only writer; pages keep copies that follow what it stores (persist.ts).
+ * Contents (a session's tabs, a checkpoint's) live in `blobs`, one entry each, so the
+ * index stays small. Every entry has exactly one owner, so an
  * owner going away is the only reason to delete its entry.
  * The old stores are never touched and serve as the rollback copy.
  *
  * Every function takes the library first, so tests can use a fresh one.
  */
-import { createMergeableStore, type MergeableStore } from 'tinybase'
+import { createStore, type Store } from 'tinybase'
 import { memoryBlobs, type ContentBlobs } from './blobs'
 import type { MigrationResult } from './migrate'
 import {
@@ -37,7 +37,6 @@ import {
 } from './state'
 import { upgradeLibrary } from './upgrade'
 
-export const LIBRARY_STORE_ID = 'papaya-library'
 /** Checkpoints kept per session, newest first */
 export const MAX_CHECKPOINTS = 10
 /** A routine save keeps what it replaces when the newest checkpoint is older than this */
@@ -47,7 +46,7 @@ export const CAREFUL_CHECKPOINT_MS = 5 * 60 * 1000
 export const HOME_ID = 'home'
 
 export interface Library {
-	store: MergeableStore
+	store: Store
 	blobs: ContentBlobs
 	/** This browser's own state, such as its open session; never synced */
 	device: StateStore<DeviceState>
@@ -113,7 +112,7 @@ export function createLibrary(
 	device: StateStore<DeviceState> = memoryDevice(),
 	runtime: StateStore<RuntimeState> = memoryRuntime(),
 ): Library {
-	const store = createMergeableStore(LIBRARY_STORE_ID)
+	const store = createStore()
 	store.setTablesSchema({
 		sessions: {
 			name: { type: 'string', default: '' },

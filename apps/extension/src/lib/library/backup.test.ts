@@ -61,6 +61,11 @@ describe('library backups', () => {
 		// Everything the index refers to, and nothing else
 		expect(Object.keys(exported.versions).sort()).toEqual([...referencedEntries(lib)].sort())
 		expect(Object.keys(exported.versions)).toHaveLength(3)
+		// The index is plain: its tables and values, nothing kept of what was deleted
+		expect(exported.index).toEqual({
+			tables: lib.store.getTables(),
+			values: lib.store.getValues(),
+		})
 		const backup = JSON.parse(JSON.stringify(exported))
 		const fresh = createLibrary()
 		const summary = await importLibrary(fresh, backup, 'replace')
@@ -159,25 +164,6 @@ describe('library backups', () => {
 		const contentId = getSession(lib, trip)!.contentId
 		expect(kept.map((c) => c.id)).not.toContain(contentId)
 		await expectOwned(lib)
-	})
-
-	it('two libraries merging their indexes each keep their own open session', async () => {
-		const laptop = createLibrary()
-		const desktop = createLibrary()
-		const trip = await createSession(laptop, { name: 'Trip' }, data('https://flights.com'))
-		desktop.store.merge(laptop.store)
-		const taxes = await createSession(desktop, { name: 'Taxes' }, data('https://irs.gov'))
-		laptop.store.merge(desktop.store)
-
-		await markOpen(laptop, trip, 10)
-		await new Promise((resolve) => setTimeout(resolve, 5))
-		await markOpen(desktop, taxes, 20)
-		laptop.store.merge(desktop.store)
-
-		expect(getOpenSessionId(laptop)).toBe(trip)
-		expect(getOpenSessionId(desktop)).toBe(taxes)
-		expect(listSessions(laptop, { status: 'open' }).map((s) => s.name)).toEqual(['Trip'])
-		expect(listSessions(desktop, { status: 'open' }).map((s) => s.name)).toEqual(['Taxes'])
 	})
 
 	it('imports a backup written before the open session was per device', async () => {

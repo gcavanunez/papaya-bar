@@ -3,9 +3,10 @@
  * session's content and its checkpoints). An older backup is upgraded as it's read, so
  * its stashed groups come in as sessions of their own.
  *
- * Importing writes fresh rows rather than loading the file's store as-is: other open
- * pages merge what they hear, so only new writes (and deletions, for Replace) are
- * guaranteed to win over the copies they still hold.
+ * Importing writes the file's rows into the library rather than replacing it wholesale,
+ * so Merge can keep what the library has, and the worker stores the result as any other
+ * change. A backup's index is plain JSON; files from before the plain store hold the
+ * mergeable form, and still import.
  */
 import type { MergeableContent } from 'tinybase'
 import { currentSessionId } from './actions'
@@ -21,22 +22,35 @@ import {
 	setLink,
 	type Library,
 } from './store'
-import { fromStored } from './persist'
+import { fromMergeable } from './persist'
 import { upgradeLibrary } from './upgrade'
 
 export interface LibraryBackup {
-	index: MergeableContent
+	/** Plain tables and values; backups made before Nov 29, 2026 hold the mergeable form */
+	index: { tables: Tables; values: Values } | MergeableContent
 	/** Every entry the index refers to, by id; named for the versions the first backups held */
 	versions: Record<string, SessionContent>
 }
 
 export async function exportLibrary(lib: Library): Promise<LibraryBackup> {
 	const entries = await lib.blobs.getMany([...referencedEntries(lib)])
-	return { index: lib.store.getMergeableContent(), versions: Object.fromEntries(entries) }
+	const [tables, values] = lib.store.getContent()
+	return { index: { tables, values }, versions: Object.fromEntries(entries) }
 }
 
-type Tables = Record<string, Record<string, Record<string, string | number | boolean>>>
-type Values = Record<string, string | number | boolean>
+type Cell = string | number | boolean | null
+type Tables = Record<string, Record<string, Record<string, Cell>>>
+type Values = Record<string, Cell>
+
+/** A backup's index as plain content: the plain form as it is, the mergeable form converted */
+function contentOf(index: LibraryBackup['index']): [Tables, Values] | undefined {
+	if (Array.isArray(index)) {
+		const content = fromMergeable(index)
+		return content && [content[0] as Tables, content[1] as Values]
+	}
+	if (index && typeof index === 'object') return [index.tables ?? {}, index.values ?? {}]
+	return undefined
+}
 
 /**
  * Rows and entries to import, from a library backup or a planned migration, brought up
@@ -49,8 +63,8 @@ async function rowsOf(source: LibraryBackup | MigrationResult): Promise<{
 }> {
 	const temp = createLibrary()
 	if ('index' in source) {
-		// A backup file is JSON, so its deletions are read back as deletions
-		temp.store.setMergeableContent(fromStored(source.index) ?? source.index)
+		const content = contentOf(source.index)
+		if (content) temp.store.setContent(content)
 		// The upgrade keeps only what has its entry, so the entries go in first
 		await temp.blobs.set(source.versions ?? {})
 		await upgradeLibrary(temp)

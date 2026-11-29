@@ -6,12 +6,16 @@
  * Prints the report and checks that nothing is lost on the way.
  */
 import { readFileSync } from 'node:fs'
+import { createMergeableStore } from 'tinybase'
 import { describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import { restoreSnapshot } from '@/lib/restore'
+import { VERSION_KEY_PREFIX } from './blobs'
 import { parseVersion } from './model'
 import { planMigration, type OldSavedSession } from './migrate'
-import { applyMigration, createLibrary, listSessions } from './store'
+import { INDEX_KEY, OLD_INDEX_KEY } from './persist'
+import { openLibrary } from './runtime'
+import { applyMigration, createLibrary, deleteSession, listSessions } from './store'
 
 const path = process.env.PAPAYA_BACKUP?.replace(/^~/, process.env.HOME ?? '~')
 
@@ -76,7 +80,7 @@ describe.skipIf(!path)('migration dry run on a real backup', () => {
 	it('loads into the library and lists quickly', async () => {
 		const lib = createLibrary()
 		await applyMigration(lib, result!)
-		const indexBytes = JSON.stringify(lib.store.getMergeableContent()).length
+		const indexBytes = JSON.stringify(lib.store.getContent()).length
 		console.log(`library index: ${(indexBytes / 1e3).toFixed(0)} kB`)
 		expect(indexBytes).toBeLessThan(1_000_000)
 		const started = performance.now()
@@ -85,6 +89,40 @@ describe.skipIf(!path)('migration dry run on a real backup', () => {
 		console.log(`listed ${sessions.length} sessions in ${listMs.toFixed(1)} ms`)
 		expect(sessions).toHaveLength(Object.keys(result!.sessions).length)
 		expect(listMs).toBeLessThan(50)
+	})
+
+	it('converts from the mergeable form of schemas 1 to 4 with nothing lost, much smaller', async () => {
+		const lib = createLibrary()
+		await applyMigration(lib, result!)
+		// The old form, written as the old builds did, then half the sessions deleted
+		const old = createMergeableStore()
+		old.setContent(lib.store.getContent())
+		const doomed = listSessions(lib)
+			.filter((_, i) => i % 2)
+			.map((s) => s.id)
+		for (const id of doomed) {
+			await deleteSession(lib, id)
+			old.delRow('sessions', id)
+			for (const [cp, row] of Object.entries(old.getTable('checkpoints')))
+				if (row.sessionId === id) old.delRow('checkpoints', cp)
+		}
+		const fake = installFakeChrome()
+		fake.storage.set(OLD_INDEX_KEY, JSON.parse(JSON.stringify(old.getMergeableContent())))
+		for (const [id, data] of await lib.blobs.getMany(await lib.blobs.ids()))
+			fake.storage.set(VERSION_KEY_PREFIX + id, JSON.stringify(data))
+
+		const started = performance.now()
+		const { lib: opened } = await openLibrary()
+		const ms = Math.round(performance.now() - started)
+		expect(opened.store.getTables()).toEqual(lib.store.getTables())
+		expect(listSessions(opened).map((s) => s.id)).not.toEqual(
+			expect.arrayContaining([doomed[0]]),
+		)
+		const kB = (key: string) => (JSON.stringify(fake.storage.get(key)).length / 1e3).toFixed(0)
+		console.log(
+			`converted ${listSessions(opened).length} sessions in ${ms} ms: ` +
+				`mergeable ${kB(OLD_INDEX_KEY)} kB, plain ${kB(INDEX_KEY)} kB`,
+		)
 	})
 
 	it('reopens the largest session completely', async () => {

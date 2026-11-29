@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import {
+	DEVICE_DEFAULTS,
 	DEVICE_KEY,
 	RUNTIME_KEY,
 	chromeDevice,
@@ -24,21 +25,21 @@ describe('device state', () => {
 		const device = memoryDevice()
 		const heard: string[] = []
 		device.subscribe((state) => heard.push(state.openSessionId))
-		expect(device.get()).toEqual({ openSessionId: '', adoptLive: false })
+		expect(device.get()).toEqual(DEVICE_DEFAULTS)
 		await device.set({ openSessionId: 'a' })
 		await device.set({ openSessionId: 'a' })
 		expect(device.get().openSessionId).toBe('a')
-		expect(await device.read()).toEqual({ openSessionId: 'a', adoptLive: false })
+		expect(await device.read()).toEqual({ ...DEVICE_DEFAULTS, openSessionId: 'a' })
 		expect(heard).toEqual(['a'])
 	})
 
 	it('loads what is stored, ignoring anything malformed', async () => {
 		fake.storage.set(DEVICE_KEY, { openSessionId: 'trip', stray: 1 })
-		expect((await chromeDevice()).get()).toEqual({ openSessionId: 'trip', adoptLive: false })
-		fake.storage.set(DEVICE_KEY, { openSessionId: 42, adoptLive: 'yes' })
-		expect((await chromeDevice()).get()).toEqual({ openSessionId: '', adoptLive: false })
+		expect((await chromeDevice()).get()).toEqual({ ...DEVICE_DEFAULTS, openSessionId: 'trip' })
+		fake.storage.set(DEVICE_KEY, { openSessionId: 42, adoptLive: 'yes', browserId: 7 })
+		expect((await chromeDevice()).get()).toEqual(DEVICE_DEFAULTS)
 		fake.storage.set(DEVICE_KEY, 'nonsense')
-		expect((await chromeDevice()).get()).toEqual({ openSessionId: '', adoptLive: false })
+		expect((await chromeDevice()).get()).toEqual(DEVICE_DEFAULTS)
 	})
 
 	it('reads its own write at once and stores it', async () => {
@@ -46,7 +47,7 @@ describe('device state', () => {
 		const write = device.set({ openSessionId: 'trip' })
 		expect(device.get().openSessionId).toBe('trip')
 		await write
-		expect(fake.storage.get(DEVICE_KEY)).toEqual({ openSessionId: 'trip', adoptLive: false })
+		expect(fake.storage.get(DEVICE_KEY)).toEqual({ ...DEVICE_DEFAULTS, openSessionId: 'trip' })
 	})
 
 	it('every page and the worker follow a change made in any of them', async () => {
@@ -93,7 +94,7 @@ describe('runtime state', () => {
 		await expect(page.set({ link: 'linked' })).rejects.toThrow(/cannot change library:runtime/)
 		// Device state, in storage.local, does not hear of it
 		const device = await chromeDevice()
-		expect(device.get()).toEqual({ openSessionId: '', adoptLive: false })
+		expect(device.get()).toEqual(DEVICE_DEFAULTS)
 	})
 
 	it('is gone after the extension reloads', async () => {

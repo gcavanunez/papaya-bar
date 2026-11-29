@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import { sampleV2Entries, sampleV2Store, tabsOf } from '@/test/libraryV2'
+import { storedLibrary } from '@/test/storedLibrary'
 import { captureOpen, putAway } from './actions'
 import {
 	MAX_WAIT_MS,
@@ -12,7 +13,7 @@ import {
 } from './autosave'
 import { VERSION_KEY_PREFIX } from './blobs'
 import type { SessionContent } from './model'
-import { INDEX_KEY } from './persist'
+import { INDEX_KEY, OLD_INDEX_KEY } from './persist'
 import { DEVICE_KEY, RUNTIME_KEY } from './state'
 import {
 	createSession,
@@ -83,10 +84,7 @@ async function everythingKept(id: string) {
 
 /** Every entry the stored index refers to is stored */
 async function expectStoredIndexWhole() {
-	const { createLibrary } = await import('./store')
-	const stored = createLibrary()
-	stored.store.setMergeableContent(fake.storage.get(INDEX_KEY) as never)
-	for (const id of referencedEntries(stored))
+	for (const id of referencedEntries(storedLibrary(fake.storage)))
 		expect(fake.storage.has(VERSION_KEY_PREFIX + id), id).toBe(true)
 }
 
@@ -158,7 +156,8 @@ describe('autosave', () => {
 		expect(await startWorker()).toBe('not-moved-in')
 		await openTab('https://b.com')
 		await wait(QUIET_MS)
-		expect(writes).toEqual([])
+		// Only this browser's id and name, made when the library first opens
+		expect(writes).toEqual([DEVICE_KEY])
 	})
 
 	it('saves into Home when no session is open', async () => {
@@ -531,7 +530,7 @@ describe('a worker Chrome stopped and started again', () => {
 describe('the first save after the upgrade', () => {
 	/** A schema 2 library as stored, with Work open on this device */
 	function storeV2() {
-		fake.storage.set(INDEX_KEY, structuredClone(sampleV2Store().getMergeableContent()))
+		fake.storage.set(OLD_INDEX_KEY, structuredClone(sampleV2Store().getMergeableContent()))
 		fake.storage.set(DEVICE_KEY, { openSessionId: 'work' })
 		for (const [id, data] of Object.entries(sampleV2Entries()))
 			fake.storage.set(VERSION_KEY_PREFIX + id, JSON.stringify(data))
@@ -605,9 +604,7 @@ describe('when something is wrong', () => {
 		expect(await autosave.tick()).toBe('unchanged')
 		await expectStoredIndexWhole()
 		expect(fake.storage.has(VERSION_KEY_PREFIX + before)).toBe(false)
-		const { createLibrary } = await import('./store')
-		const stored = createLibrary()
-		stored.store.setMergeableContent(fake.storage.get(INDEX_KEY) as never)
+		const stored = storedLibrary(fake.storage)
 		expect(await contentOf(trip)).toEqual([...TRIP, 'https://cafe.com', 'https://beach.com'])
 		expect(getSession(stored, trip)?.contentId).toBe(getSession(await lib(), trip)?.contentId)
 	})
@@ -620,7 +617,7 @@ describe('when something is wrong', () => {
 				{ name: 'Home', id: 'home', kind: 'home' },
 				tabsOf('https://home.com'),
 			)
-			// Gone without this device being told (a merge, say)
+			// Gone without this device being told (a backup imported with Replace, say)
 			library.store.delRow('sessions', trip)
 		})
 		expect(await autosave.tick()).toBe('unlinked')

@@ -4,7 +4,7 @@ import { installFakeChrome } from '@/test/fakeChrome'
 import { sampleV1Store } from '@/test/libraryV1'
 import { sampleV2Entries, sampleV2Store, tabsOf } from '@/test/libraryV2'
 import { VERSION_KEY_PREFIX } from './blobs'
-import { INDEX_KEY } from './persist'
+import { INDEX_KEY, OLD_INDEX_KEY, fromMergeable, parseIndex } from './persist'
 import { createLibraryClient } from './client'
 import { isOneGroup, makePreview, type SessionContent } from './model'
 import { openLibrary } from './runtime'
@@ -19,7 +19,7 @@ import {
 	referencedEntries,
 	type Library,
 } from './store'
-import { INDEX_V1_KEY, UNKNOWN_SCHEMA_ERROR, upgradeLibrary } from './upgrade'
+import { INDEX_COPY_PREFIX, UNKNOWN_SCHEMA_ERROR, upgradeLibrary } from './upgrade'
 import libraryErrorCard from '@/components/LibraryError.vue?raw'
 import { createLibraryWriter } from './writer'
 
@@ -94,12 +94,29 @@ function expectedTables(old: MergeableStore, entries: Record<string, SessionCont
 	return tables
 }
 
+/** A library holding what an old mergeable index held, as the worker converts it */
 const libraryFrom = (content: MergeableContent, entries: Record<string, SessionContent> = {}) => {
 	const lib = createLibrary()
-	lib.store.setMergeableContent(structuredClone(content))
+	lib.store.setContent(fromMergeable(structuredClone(content))!)
 	void lib.blobs.set(entries)
 	return lib
 }
+
+/** An old index's content as a plain stored index */
+function plainIndex(old: MergeableStore, epoch = 'e1', revision = 7) {
+	const [tables, values] = fromMergeable(old.getMergeableContent())!
+	return { epoch, revision, tables, values }
+}
+
+/** The tables of the plain index the worker stored */
+const storedTables = () => parseIndex(fake.storage.get(INDEX_KEY))?.content[0]
+
+/** The device state as stored, with the id and name this browser got when the library opened */
+const withIdentity = (state: object) => ({
+	...state,
+	browserId: expect.any(String),
+	browserName: expect.any(String),
+})
 
 /** Entries stored as the extension stores them */
 function storeEntries(entries: Record<string, SessionContent>) {
@@ -123,7 +140,7 @@ describe('upgrading a schema 1 library', () => {
 	it('loads a stored v1 index and upgrades it through both links with nothing lost', async () => {
 		const v1 = sampleV1Store()
 		const stored = structuredClone(v1.getMergeableContent())
-		fake.storage.set(INDEX_KEY, structuredClone(stored))
+		fake.storage.set(OLD_INDEX_KEY, structuredClone(stored))
 		storeEntries(V1_ENTRIES)
 
 		const { lib } = await openLibrary()
@@ -151,19 +168,22 @@ describe('upgrading a schema 1 library', () => {
 		expect((await getSessionData(lib, 'saved-a'))?.tabs[0].url).toBe('https://saved.com')
 
 		await settle()
-		// The untouched index is kept, and the device state is stored
-		expect(fake.storage.get(INDEX_V1_KEY)).toEqual(stored)
-		expect(fake.storage.get(DEVICE_KEY)).toEqual({ openSessionId: 'ctx-work', adoptLive: true })
+		// Stored as a plain index; the old one stays as it was, and the device state is stored
+		expect(storedTables()).toEqual(expected)
+		expect(fake.storage.get(OLD_INDEX_KEY)).toEqual(stored)
+		expect(fake.storage.get(DEVICE_KEY)).toEqual(
+			withIdentity({ openSessionId: 'ctx-work', adoptLive: true }),
+		)
 		// What is stored now opens the same way in the next page
 		const { lib: later } = await openLibrary()
 		expect(later.store.getTables()).toEqual(expected)
 		expect(getOpenSessionId(later)).toBe('ctx-work')
-		expect(fake.storage.get(INDEX_V1_KEY)).toEqual(stored)
+		expect(fake.storage.get(OLD_INDEX_KEY)).toEqual(stored)
 	})
 
 	it('a page and the worker opening at once agree', async () => {
 		const v1 = sampleV1Store()
-		fake.storage.set(INDEX_KEY, structuredClone(v1.getMergeableContent()))
+		fake.storage.set(OLD_INDEX_KEY, structuredClone(v1.getMergeableContent()))
 		storeEntries(V1_ENTRIES)
 		const writer = createLibraryWriter()
 		chrome.runtime.onMessage.addListener(writer.onMessage)
@@ -187,9 +207,9 @@ describe('upgrading a schema 1 library', () => {
 	it('changes nothing when run again', async () => {
 		const lib = libraryFrom(sampleV1Store().getMergeableContent(), V1_ENTRIES)
 		await upgradeLibrary(lib)
-		const once = structuredClone(lib.store.getMergeableContent())
+		const once = structuredClone(lib.store.getContent())
 		await upgradeLibrary(lib)
-		expect(lib.store.getMergeableContent()).toEqual(once)
+		expect(lib.store.getContent()).toEqual(once)
 		// Even the links themselves, if the version were somehow behind again
 		const tables = lib.store.getTables()
 		lib.store.setValue('schemaVersion', 1)
@@ -198,7 +218,7 @@ describe('upgrading a schema 1 library', () => {
 		expect(lib.store.getValue('schemaVersion')).toBe(4)
 	})
 
-	it('two copies upgrading separately merge into the same library', async () => {
+	it('two copies upgraded apart, at different times, come out the same', async () => {
 		const v1 = sampleV1Store()
 		const content = v1.getMergeableContent()
 		const a = libraryFrom(content, V1_ENTRIES)
@@ -206,7 +226,6 @@ describe('upgrading a schema 1 library', () => {
 		await upgradeLibrary(a)
 		await new Promise((resolve) => setTimeout(resolve, 5))
 		await upgradeLibrary(b)
-		a.store.merge(b.store)
 		for (const lib of [a, b]) {
 			expect(lib.store.getTables()).toEqual(expectedTables(v1, V1_ENTRIES))
 			expect(lib.store.getValues()).toEqual({ schemaVersion: 4, migratedAt: 90 })
@@ -223,10 +242,10 @@ describe('upgrading a schema 1 library', () => {
 
 	it('keeps a copy before changing anything, and changes nothing if it cannot', async () => {
 		const lib = libraryFrom(sampleV1Store().getMergeableContent())
-		const before = structuredClone(lib.store.getMergeableContent())
+		const before = structuredClone(lib.store.getContent())
 		const failing = () => Promise.reject(new Error('disk full'))
 		await expect(upgradeLibrary(lib, { keepCopy: failing })).rejects.toThrow('disk full')
-		expect(lib.store.getMergeableContent()).toEqual(before)
+		expect(lib.store.getContent()).toEqual(before)
 		expect(getOpenSessionId(lib)).toBe('')
 
 		const order: string[] = []
@@ -235,18 +254,31 @@ describe('upgrading a schema 1 library', () => {
 		expect(order[0]).toBe('copied')
 	})
 
-	it('never overwrites an earlier copy, and leaves an empty library alone', async () => {
-		fake.storage.set(INDEX_V1_KEY, 'the first copy')
-		fake.storage.set(INDEX_KEY, structuredClone(sampleV1Store().getMergeableContent()))
+	it('keeps a plain index as it was before upgrading it, never overwriting that copy', async () => {
+		const plain = plainIndex(sampleV2Store())
+		fake.storage.set(INDEX_KEY, structuredClone(plain))
+		storeEntries(sampleV2Entries())
 		await openLibrary()
-		expect(fake.storage.get(INDEX_V1_KEY)).toBe('the first copy')
+		expect(fake.storage.get(INDEX_COPY_PREFIX + 2)).toEqual(plain)
+		// Upgraded in place: the same index, one revision on
+		expect(fake.storage.get(INDEX_KEY)).toMatchObject({ epoch: 'e1', revision: 8 })
+		expect(parseIndex(fake.storage.get(INDEX_KEY))?.content[1].schemaVersion).toBe(4)
 
 		fake = installFakeChrome()
+		fake.storage.set(INDEX_COPY_PREFIX + 2, 'the first copy')
+		fake.storage.set(INDEX_KEY, structuredClone(plain))
+		await openLibrary()
+		expect(fake.storage.get(INDEX_COPY_PREFIX + 2)).toBe('the first copy')
+	})
+
+	it('leaves an empty library alone, but gives this browser its id and name', async () => {
 		const { lib: empty } = await openLibrary()
 		expect(empty.store.getValues()).toEqual({ schemaVersion: 0, migratedAt: 0 })
-		expect(fake.storage.has(INDEX_V1_KEY)).toBe(false)
 		expect(fake.storage.has(INDEX_KEY)).toBe(false)
-		expect(fake.storage.get(DEVICE_KEY)).toBeUndefined()
+		expect([...fake.storage.keys()].filter((k) => k.startsWith(INDEX_COPY_PREFIX))).toEqual([])
+		expect(fake.storage.get(DEVICE_KEY)).toEqual(
+			withIdentity({ openSessionId: '', adoptLive: false }),
+		)
 	})
 })
 
@@ -256,7 +288,7 @@ describe('upgrading a schema 2 library', () => {
 	it('loads a stored v2 index: newest versions become contents, the rest checkpoints', async () => {
 		const v2 = sampleV2Store()
 		const stored = structuredClone(v2.getMergeableContent())
-		fake.storage.set(INDEX_KEY, structuredClone(stored))
+		fake.storage.set(OLD_INDEX_KEY, structuredClone(stored))
 		fake.storage.set(DEVICE_KEY, { openSessionId: 'work' })
 		storeEntries(sampleV2Entries())
 
@@ -280,8 +312,11 @@ describe('upgrading a schema 2 library', () => {
 		expect(owned).toEqual([...V2_STORED].sort())
 
 		await settle()
-		expect(fake.storage.get(DEVICE_KEY)).toEqual({ openSessionId: 'work', adoptLive: true })
-		expect(fake.storage.get(INDEX_V1_KEY)).toEqual(stored)
+		expect(fake.storage.get(DEVICE_KEY)).toEqual(
+			withIdentity({ openSessionId: 'work', adoptLive: true }),
+		)
+		expect(storedTables()).toEqual(expected)
+		expect(fake.storage.get(OLD_INDEX_KEY)).toEqual(stored)
 		// Nothing was deleted
 		for (const id of V2_STORED) expect(fake.storage.has(VERSION_KEY_PREFIX + id)).toBe(true)
 
@@ -296,9 +331,9 @@ describe('upgrading a schema 2 library', () => {
 	it('changes nothing when run again, even from schema 2 again', async () => {
 		const lib = libraryFrom(sampleV2Store().getMergeableContent(), sampleV2Entries())
 		await upgradeLibrary(lib)
-		const once = structuredClone(lib.store.getMergeableContent())
+		const once = structuredClone(lib.store.getContent())
 		await upgradeLibrary(lib)
-		expect(lib.store.getMergeableContent()).toEqual(once)
+		expect(lib.store.getContent()).toEqual(once)
 		const tables = lib.store.getTables()
 		lib.store.setValue('schemaVersion', 2)
 		await upgradeLibrary(lib)
@@ -317,26 +352,30 @@ describe('upgrading a schema 2 library', () => {
 		expect(listCheckpoints(lib, 'work').map((c) => c.id)).toEqual(['w2', 'w1', 'w0'])
 	})
 
-	it('two copies upgrading separately merge into the same library', async () => {
+	it('two copies upgraded apart, at different times, come out the same', async () => {
 		const v2 = sampleV2Store()
 		const a = libraryFrom(v2.getMergeableContent(), sampleV2Entries())
 		const b = libraryFrom(v2.getMergeableContent(), sampleV2Entries())
 		await upgradeLibrary(a)
 		await new Promise((resolve) => setTimeout(resolve, 5))
 		await upgradeLibrary(b)
-		a.store.merge(b.store)
 		for (const lib of [a, b] as Library[]) {
 			expect(lib.store.getTables()).toEqual(expectedTables(v2, sampleV2Entries()))
 		}
 	})
 
 	it('refuses an index at a version it does not know, in plain words, changing nothing', async () => {
-		for (const schemaVersion of [99, 2.5, -1]) {
+		for (const [form, schemaVersion] of ['mergeable', 'plain'].flatMap((f) =>
+			[99, 2.5, -1].map((v) => [f, v] as const),
+		)) {
 			fake = installFakeChrome()
 			const v2 = sampleV2Store()
 			v2.setValue('schemaVersion', schemaVersion)
-			const stored = structuredClone(v2.getMergeableContent())
-			fake.storage.set(INDEX_KEY, structuredClone(stored))
+			const [key, stored] =
+				form === 'mergeable'
+					? [OLD_INDEX_KEY, structuredClone(v2.getMergeableContent())]
+					: [INDEX_KEY, plainIndex(v2)]
+			fake.storage.set(key, structuredClone(stored))
 			fake.storage.set(DEVICE_KEY, { openSessionId: 'work' })
 			storeEntries(sampleV2Entries())
 			const keys = [...fake.storage.keys()].sort()
@@ -346,7 +385,7 @@ describe('upgrading a schema 2 library', () => {
 			chrome.runtime.onMessage.addListener(createLibraryWriter().onMessage)
 			await expect(createLibraryClient().getLibrary()).rejects.toThrow(UNKNOWN_SCHEMA_ERROR)
 			await settle()
-			expect(fake.storage.get(INDEX_KEY)).toEqual(stored)
+			expect(fake.storage.get(key)).toEqual(stored)
 			expect(fake.storage.get(DEVICE_KEY)).toEqual({ openSessionId: 'work' })
 			expect([...fake.storage.keys()].sort()).toEqual(keys)
 		}
@@ -361,13 +400,14 @@ describe('upgrading a schema 2 library', () => {
 
 	it('a failed upgrade leaves what is stored untouched', async () => {
 		const v2 = sampleV2Store()
-		fake.storage.set(INDEX_KEY, structuredClone(v2.getMergeableContent()))
+		fake.storage.set(OLD_INDEX_KEY, structuredClone(v2.getMergeableContent()))
 		storeEntries(sampleV2Entries())
 		const getKeys = fake.chrome.storage.local.getKeys
 		fake.chrome.storage.local.getKeys = () => Promise.reject(new Error('storage is busy'))
 		await expect(openLibrary()).rejects.toThrow('storage is busy')
 		await settle()
-		expect(fake.storage.get(INDEX_KEY)).toEqual(v2.getMergeableContent())
+		expect(fake.storage.get(OLD_INDEX_KEY)).toEqual(v2.getMergeableContent())
+		expect(fake.storage.has(INDEX_KEY)).toBe(false)
 		fake.chrome.storage.local.getKeys = getKeys
 		const { lib } = await openLibrary()
 		expect(lib.store.getValue('schemaVersion')).toBe(4)
@@ -457,15 +497,14 @@ describe('upgrading a schema 3 library', () => {
 		expect(getSession(lib, 'stash-docs')?.name).toBe('Renamed')
 	})
 
-	it('two copies upgrading separately merge into the same library', async () => {
+	it('two copies upgraded apart, at different times, come out the same', async () => {
 		const a = await schema3()
 		const b = createLibrary()
-		b.store.setMergeableContent(structuredClone(a.store.getMergeableContent()))
+		b.store.setContent(structuredClone(a.store.getContent()))
 		await b.blobs.set(Object.fromEntries(await a.blobs.getMany(await a.blobs.ids())))
 		await upgradeLibrary(a)
 		await new Promise((resolve) => setTimeout(resolve, 5))
 		await upgradeLibrary(b)
-		a.store.merge(b.store)
 		expect(a.store.getTables()).toEqual(b.store.getTables())
 		expect(Object.keys(a.store.getTable('sessions')).sort()).toEqual(['stash-docs', 'work'])
 	})
