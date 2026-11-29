@@ -606,15 +606,36 @@ const totalTabs = computed(() => visibleTabs.value.length)
 // Collapsible sections
 // ---------------------------------------------------------------------------
 const collapsedKeys = ref(new Set<string>())
-const isCollapsed = (key: string) => collapsedKeys.value.has(key)
+const openedFolderKeys = ref(new Set<string>())
+const isFolderKey = (key: string) => key.includes('|path:')
+const isCollapsed = (key: string) =>
+	isFolderKey(key) ? !openedFolderKeys.value.has(key) : collapsedKeys.value.has(key)
 const toggleCollapse = (key: string) => {
-	const next = new Set(collapsedKeys.value)
+	const state = isFolderKey(key) ? openedFolderKeys : collapsedKeys
+	const next = new Set(state.value)
 	if (next.has(key)) next.delete(key)
 	else next.add(key)
-	collapsedKeys.value = next
+	state.value = next
 }
-const collapseAll = () => (collapsedKeys.value = new Set(sections.value.map((row) => row.key)))
-const expandAll = () => (collapsedKeys.value = new Set())
+const collapseAll = () => {
+	collapsedKeys.value = new Set(sections.value.map((row) => row.key))
+	openedFolderKeys.value = new Set()
+}
+const expandAll = () => {
+	collapsedKeys.value = new Set()
+	const opened = new Set(openedFolderKeys.value)
+	const addFolders = (section: TabSection, tree: PathTree<Tab>) => {
+		for (const folder of tree.folders) {
+			opened.add(folderKey(section, folder))
+			addFolders(section, folder)
+		}
+	}
+	for (const section of sections.value) {
+		const tree = pathTrees.value.get(section.key)
+		if (tree) addFolders(section, tree)
+	}
+	openedFolderKeys.value = opened
+}
 
 const tabsSelection = (tabs: Tab[]): 'none' | 'some' | 'all' => {
 	let selected = 0
@@ -781,10 +802,10 @@ const tabRowKey = (section: TabSection, tab: Tab) =>
 const folderKey = (section: TabSection, folder: PathFolder<Tab>) =>
 	`${section.key}|path:${folder.path}`
 
-/** Site sections as folders by address path; the list view only, for sites with 3+ tabs */
+/** Site folders in the list view; search shows matching tabs directly under each site */
 const pathTrees = computed(() => {
 	const trees = new Map<string, PathTree<Tab>>()
-	if (!isListView.value || groupBy.value !== 'site') return trees
+	if (!isListView.value || groupBy.value !== 'site' || searchTerm.value) return trees
 	for (const section of sections.value) {
 		if (section.isOther || section.tabs.length < 3) continue
 		const tree = pathTree(section.tabs)
