@@ -21,6 +21,7 @@ import {
 import {
 	GROUP_COLORS,
 	groupInPlace,
+	groupNamesForTabs,
 	pickColors,
 	regroupInPlace,
 	undoRegroup,
@@ -35,7 +36,10 @@ import {
 export type SmartGroupMode = 'loose' | 'all'
 
 /** What Smart group reads of a tab: the side panel passes Chrome's tabs, the Tabs page its own */
-export type SuggestTab = Pick<chrome.tabs.Tab, 'id' | 'title' | 'url' | 'pendingUrl' | 'favIconUrl'>
+export type SuggestTab = Pick<
+	chrome.tabs.Tab,
+	'id' | 'title' | 'url' | 'pendingUrl' | 'favIconUrl'
+> & { groupId?: number }
 
 export interface SuggestOptions {
 	engine?: Engine | 'auto'
@@ -139,10 +143,12 @@ export function useSmartGroup() {
 		try {
 			// Which engines there are is read now: a page that just opened may not know yet
 			await refreshModelStatus()
+			const currentGroupNames = options.engine === 'site' ? [] : await groupNamesForTabs(tabs)
 			if (own.signal.aborted) return
 			const connection = opencode.value
 			const result = await suggestGroups([...byId.values()], {
 				engine: options.engine,
+				currentGroupNames,
 				signal: own.signal,
 				onEngine: (now, reason) => {
 					if (controller !== own) return

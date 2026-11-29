@@ -163,6 +163,15 @@ export async function listOpenGroups(): Promise<OpenGroup[]> {
 	return buildOpenGroups(groups, tabs)
 }
 
+/** Names of the groups these tabs are in; a group closed meanwhile is skipped */
+export async function groupNamesForTabs(tabs: Pick<TabLike, 'groupId'>[]): Promise<string[]> {
+	const ids = [...new Set(tabs.map((tab) => tab.groupId ?? NO_GROUP))].filter(
+		(id) => id !== NO_GROUP,
+	)
+	const groups = await Promise.all(ids.map((id) => chrome.tabGroups.get(id).catch(() => null)))
+	return groups.flatMap((group) => (group?.title ? [group.title] : []))
+}
+
 // Only normal windows can hold tab groups
 export async function listLooseTabs(): Promise<ChromeTab[]> {
 	return (await chrome.tabs.query({ windowType: 'normal' })).filter(isLooseTab)

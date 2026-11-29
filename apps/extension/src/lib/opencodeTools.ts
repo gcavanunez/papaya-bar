@@ -433,6 +433,7 @@ export async function groupWithTools(
 	options: {
 		signal?: AbortSignal
 		onGroup?: (group: Suggestion, count: number) => void
+		currentGroupNames?: string[]
 		fetchImpl?: Fetch
 		openSocket?: OpenSocket
 		timeoutMs?: number
@@ -491,7 +492,9 @@ export async function groupWithTools(
 			`/api/session/${sessionID}/prompt`,
 			{
 				method: 'POST',
-				body: JSON.stringify({ text: TOOLS_INSTRUCTIONS + buildPrompt(tabs, []) }),
+				body: JSON.stringify({
+					text: TOOLS_INSTRUCTIONS + buildPrompt(tabs, [], options.currentGroupNames),
+				}),
 				signal,
 			},
 			fetchImpl,

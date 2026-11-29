@@ -113,6 +113,22 @@ describe('buildPrompt', () => {
 		expect(prompt).toContain('2. https://a.com/p (a.com)')
 		expect(prompt).toContain('Reuse a name when a tab fits it: Rust')
 		expect(prompt).not.toContain('55')
+		expect(prompt).not.toContain('Groups these tabs are in now')
+	})
+
+	it('offers current group names separately, skipping empty and repeated names', () => {
+		const prompt = buildPrompt([], ['Rust'], [' Work ', '', ' \n ', 'Work', 'Trip to\nLisbon'])
+		expect(prompt).toBe(
+			'Tabs:\n\n\nGroups so far. Reuse a name when a tab fits it: Rust' +
+				'\n\nGroups these tabs are in now. Keep a name when it still fits: Work, Trip to Lisbon',
+		)
+		expect(buildPrompt([], [], ['', ' \n '])).toBe('Tabs:\n')
+	})
+
+	it('caps current names at 40 after skipping empty and repeated names', () => {
+		const names = Array.from({ length: 45 }, (_, i) => `Project ${i + 1}`)
+		const prompt = buildPrompt([], [], ['', 'Project 1', ...names])
+		expect(prompt.split('still fits: ')[1].split(', ')).toEqual(names.slice(0, 40))
 	})
 })
 
@@ -161,11 +177,13 @@ describe('groupOnDevice', () => {
 		const result = await groupOnDevice(pile(7), {
 			lm,
 			batchSize: 3,
+			currentGroupNames: ['Work'],
 			onProgress: (done) => progress.push(done),
 		})
 		expect(prompts).toHaveLength(3)
 		expect(progress).toEqual([3, 6, 7])
 		expect(prompts[1]).toContain('Groups so far. Reuse a name when a tab fits it: Taxes, Rust')
+		for (const prompt of prompts) expect(prompt).toContain('still fits: Work')
 		expect(result).toEqual([
 			{ name: 'Taxes', tabIds: [1, 3, 5, 7] },
 			{ name: 'Rust', tabIds: [2, 4, 6] },
@@ -200,9 +218,10 @@ describe('suggestGroups', () => {
 	})
 
 	it('uses the on-device model when it is available', async () => {
-		const { lm } = fakeModel()
-		const result = await suggestGroups(pile(4), { lm })
+		const { lm, prompts } = fakeModel()
+		const result = await suggestGroups(pile(4), { lm, currentGroupNames: ['Work'] })
 		expect(result.engine).toBe('on-device')
+		expect(prompts[0]).toContain('still fits: Work')
 	})
 
 	it('groups by site when the model is missing, not downloaded, or not wanted', async () => {
@@ -250,11 +269,16 @@ describe('the opencode engine', () => {
 
 	it('is preferred when connected, and sends instructions with each batch', async () => {
 		const opencode = fakeOpencode()
-		const result = await suggestGroups(pile(6), { opencode: opencode.ask, lm: fakeModel().lm })
+		const result = await suggestGroups(pile(6), {
+			opencode: opencode.ask,
+			lm: fakeModel().lm,
+			currentGroupNames: ['Work', 'Trip to Lisbon'],
+		})
 		expect(result.engine).toBe('opencode')
 		expect(result.suggestions.map((s) => s.name).sort()).toEqual(['Rust', 'Taxes'])
 		expect(opencode.prompts[0]).toContain('Reply only with JSON')
 		expect(opencode.prompts[0]).toContain('{"groups":[{"name":"...","tabs":[1,2]}]}')
+		expect(opencode.prompts[0]).toContain('still fits: Work, Trip to Lisbon')
 	})
 
 	it("sends big piles in batches of 150 when the model's limits aren't known", async () => {
@@ -330,7 +354,9 @@ describe('the opencode engine', () => {
 		const landed: string[] = []
 		const result = await suggestGroups(pile(6), {
 			opencode: json.ask,
+			currentGroupNames: ['Work'],
 			opencodeTools: async (tabs, run) => {
+				expect(run.currentGroupNames).toEqual(['Work'])
 				const group = { name: 'Rust', tabIds: tabs.slice(0, 2).map((t) => t.id) }
 				run.onGroup?.(group, 1)
 				return [group]

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
 	buildOpenGroups,
 	groupInPlace,
+	groupNamesForTabs,
 	nextGroupId,
 	pickColors,
 	regroupInPlace,
@@ -277,6 +278,37 @@ function fakeStrip(layout: Record<number, number[]>, at: 'start' | 'end') {
 		},
 	}
 }
+
+describe('groupNamesForTabs', () => {
+	it('reads only the input tabs groups once and skips unnamed or closed groups', async () => {
+		const strip = fakeStrip({ 1: [1, 2, 3, 4, 5], 2: [6] }, 'end')
+		const props = { color: 'blue', collapsed: false }
+		strip.addGroup(10, [1, 2], { ...props, title: 'Work' })
+		strip.addGroup(20, [3], { ...props, title: '' })
+		strip.addGroup(30, [6], { ...props, title: 'Not selected' })
+		const get = vi.spyOn(chrome.tabGroups, 'get')
+		expect(
+			await groupNamesForTabs(
+				[...strip.tabs.values()]
+					.filter((tab) => tab.id !== 6)
+					.concat({
+						...strip.tabs.get(4)!,
+						groupId: 99,
+					}),
+			),
+		).toEqual(['Work'])
+		expect(get.mock.calls).toEqual([[10], [20], [99]])
+		get.mockRestore()
+	})
+
+	it('does not read Chrome groups for loose tabs', async () => {
+		fakeStrip({ 1: [1] }, 'end')
+		const get = vi.spyOn(chrome.tabGroups, 'get')
+		expect(await groupNamesForTabs([{ groupId: -1 }, {}])).toEqual([])
+		expect(get).not.toHaveBeenCalled()
+		get.mockRestore()
+	})
+})
 
 describe('groupInPlace and ungroupTabs', () => {
 	const plans = [

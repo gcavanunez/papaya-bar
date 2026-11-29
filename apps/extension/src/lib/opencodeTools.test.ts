@@ -310,6 +310,7 @@ describe('Smart group with tool calls', () => {
 		const landed: [string, number][] = []
 		const groups = await groupWithTools(TABS, connection, {
 			...server,
+			currentGroupNames: ['Work', '', 'Work', 'Trip to Lisbon'],
 			onGroup: (group, count) => landed.push([group.name, count]),
 		})
 		expect(groups).toEqual([
@@ -336,6 +337,9 @@ describe('Smart group with tool calls', () => {
 		}
 		expect(prompt.text.startsWith(TOOLS_INSTRUCTIONS)).toBe(true)
 		expect(prompt.text).toContain('5. Vue guide (vuejs.org)')
+		expect(prompt.text).toContain(
+			'Groups these tabs are in now. Keep a name when it still fits: Work, Trip to Lisbon',
+		)
 		await flush()
 		// Kept, not deleted: titled with what happened, and out of the way
 		expect(server.archived).toEqual([

@@ -209,7 +209,11 @@ export async function downloadOnDeviceModel(
 }
 
 /** The prompt for one batch. Tabs are numbered from 1 so the model never sees Chrome's ids. */
-export function buildPrompt(batch: GroupableTab[], knownNames: string[]): string {
+export function buildPrompt(
+	batch: GroupableTab[],
+	knownNames: string[],
+	currentGroupNames: string[] = [],
+): string {
 	const lines = batch.map((tab, i) => {
 		const title = (tab.title || tab.url || '')
 			.replace(/\s+/g, ' ')
@@ -221,7 +225,15 @@ export function buildPrompt(batch: GroupableTab[], knownNames: string[]): string
 	const reuse = knownNames.length
 		? `\n\nGroups so far. Reuse a name when a tab fits it: ${knownNames.join(', ')}`
 		: ''
-	return `Tabs:\n${lines.join('\n')}${reuse}`
+	const names = [
+		...new Set(
+			currentGroupNames.map((name) => name.replace(/\s+/g, ' ').trim()).filter(Boolean),
+		),
+	].slice(0, MAX_KNOWN_NAMES)
+	const current = names.length
+		? `\n\nGroups these tabs are in now. Keep a name when it still fits: ${names.join(', ')}`
+		: ''
+	return `Tabs:\n${lines.join('\n')}${reuse}${current}`
 }
 
 /** A group name as given, trimmed to one line of at most MAX_NAME_LENGTH characters */
@@ -303,6 +315,7 @@ export async function groupWithModel(
 		batchSize: number
 		/** Text put before each batch's tab list */
 		preamble?: string
+		currentGroupNames?: string[]
 	},
 ): Promise<Suggestion[]> {
 	const { signal, batchSize } = options
@@ -313,7 +326,7 @@ export async function groupWithModel(
 	while (queue.length) {
 		const batch = queue.shift()!
 		try {
-			const prompt = `${options.preamble ?? ''}${buildPrompt(batch, knownNames(found))}`
+			const prompt = `${options.preamble ?? ''}${buildPrompt(batch, knownNames(found), options.currentGroupNames)}`
 			let reply = await ask(prompt, signal)
 			if (!isGroupsReply(reply)) reply = await ask(prompt + RETRY_NOTE, signal)
 			if (!isGroupsReply(reply)) throw new Error("its reply wasn't the JSON asked for")
@@ -342,6 +355,7 @@ export async function groupOnDevice(
 		onProgress?: (done: number, total: number) => void
 		batchSize?: number
 		lm?: LanguageModelApi | null
+		currentGroupNames?: string[]
 	} = {},
 ): Promise<Suggestion[]> {
 	const lm = options.lm === undefined ? languageModel() : options.lm
@@ -399,6 +413,7 @@ export function groupWithOpencode(
 		signal?: AbortSignal
 		onProgress?: (done: number, total: number) => void
 		limits?: ModelLimits
+		currentGroupNames?: string[]
 	} = {},
 ): Promise<Suggestion[]> {
 	return groupWithModel(tabs, ask, {
@@ -415,7 +430,11 @@ const message = (error: unknown) =>
 /** Group with an opencode model that proposes each group as a tool call */
 export type GroupWithTools = (
 	tabs: GroupableTab[],
-	options: { signal?: AbortSignal; onGroup?: (group: Suggestion, count: number) => void },
+	options: {
+		signal?: AbortSignal
+		onGroup?: (group: Suggestion, count: number) => void
+		currentGroupNames?: string[]
+	},
 ) => Promise<Suggestion[]>
 
 /**
@@ -444,6 +463,8 @@ export async function suggestGroups(
 		opencodeTools?: GroupWithTools | null
 		/** The opencode model's limits, which size its batches */
 		opencodeLimits?: ModelLimits
+		/** Names of groups the input tabs are in now; the model may keep them */
+		currentGroupNames?: string[]
 	} = {},
 ): Promise<SuggestResult> {
 	const tabs = allTabs.filter((tab) => !isBlankPage(tab.url))
@@ -464,6 +485,7 @@ export async function suggestGroups(
 					? await options.opencodeTools(tabs, {
 							signal: options.signal,
 							onGroup: options.onGroup,
+							currentGroupNames: options.currentGroupNames,
 						})
 					: await groupWithOpencode(tabs, options.opencode!, {
 							...options,
