@@ -20,6 +20,7 @@ import {
 } from '@/lib/opencode'
 import {
 	MAKE_FOLDER,
+	MAX_ARCHIVED_RUNS,
 	PAPAYA_FOLDER,
 	allowOriginCommand,
 	checkFolder,
@@ -388,7 +389,7 @@ onMounted(load)
 									>~/{{ PAPAYA_FOLDER }}</code
 								>. Each run's session is then archived as its log, titled with how
 								it went: open opencode's archived sessions in that folder to look
-								back.
+								back. Papaya keeps the last {{ MAX_ARCHIVED_RUNS }}.
 							</template>
 							<template v-else-if="folderStatus?.state === 'missing'">
 								So the model can propose groups as tool calls instead of writing

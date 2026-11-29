@@ -33,6 +33,8 @@ type Connection = Pick<OpencodeConnection, 'url' | 'token'>
 export const PAPAYA_FOLDER = '.config/papaya-bar'
 /** The command that makes the folder */
 export const MAKE_FOLDER = `mkdir -p ~/${PAPAYA_FOLDER}`
+/** How many archived Smart group runs Papaya keeps */
+export const MAX_ARCHIVED_RUNS = 50
 /** The MCP server's name; its tools reach the model as papaya_<tool> */
 const SERVER_NAME = 'papaya'
 /** How long a Smart group run may take before it's stopped */
@@ -380,6 +382,67 @@ export interface RunRecord {
 	reason?: string
 }
 
+interface RunSession {
+	id: string
+	location: { directory?: string }
+	time: { created: number; archived?: number }
+	metadata?: { papaya?: { kind?: string } }
+}
+
+interface SessionsPage {
+	data: RunSession[]
+	cursor: { next?: string | null }
+}
+
+/** Remove old run logs, never other sessions, even if the server ignores the filters */
+async function pruneArchivedRuns(connection: OpencodeConnection, fetchImpl: Fetch): Promise<void> {
+	const folder = connection.folder
+	if (!folder) return
+	const runs = new Map<string, RunSession>()
+	let cursor: string | null | undefined
+	do {
+		const query = cursor
+			? `cursor=${encodeURIComponent(cursor)}`
+			: `directory=${encodeURIComponent(folder)}&archived=true&order=desc&limit=100`
+		const page: SessionsPage = await request(connection, `/api/session?${query}`, {}, fetchImpl)
+		for (const session of page.data) {
+			if (
+				session.location?.directory === folder &&
+				typeof session.time?.archived === 'number' &&
+				Number.isFinite(session.time.created) &&
+				session.metadata?.papaya?.kind === 'smart-group'
+			) {
+				runs.set(session.id, session)
+			}
+		}
+		cursor = page.cursor.next
+	} while (cursor)
+	const oldest = [...runs.values()]
+		.sort((a, b) => b.time.created - a.time.created || b.id.localeCompare(a.id))
+		.slice(MAX_ARCHIVED_RUNS)
+		.reverse()
+	for (const session of oldest) {
+		try {
+			// Deleting a session deletes its children too, so only remove logs with none
+			const children = await request<SessionsPage>(
+				connection,
+				`/api/session?parentID=${encodeURIComponent(session.id)}&limit=1`,
+				{},
+				fetchImpl,
+			)
+			if (children.data.length) continue
+			await request(
+				connection,
+				`/api/session/${encodeURIComponent(session.id)}`,
+				{ method: 'DELETE' },
+				fetchImpl,
+			)
+		} catch {
+			// Cleanup is best effort; one old log needn't block the others
+		}
+	}
+}
+
 /**
  * Keep a run's session as its log: stop it if it's still going, title it with what
  * happened, record that in its metadata, and archive it. In opencode it's then among
@@ -407,19 +470,24 @@ async function archiveRun(
 			: record.outcome === 'failed'
 				? `failed: ${record.reason}`
 				: 'stopped'
-	await request(
-		connection,
-		`/api/session/${sessionID}`,
-		{
-			method: 'PATCH',
-			body: JSON.stringify({
-				title: `Papaya: Smart group · ${summary}`,
-				metadata: { papaya: { kind: 'smart-group', tabs, ...record } },
-				archived: true,
-			}),
-		},
-		fetchImpl,
-	).catch(() => {})
+	try {
+		await request(
+			connection,
+			`/api/session/${sessionID}`,
+			{
+				method: 'PATCH',
+				body: JSON.stringify({
+					title: `Papaya: Smart group · ${summary}`,
+					metadata: { papaya: { kind: 'smart-group', tabs, ...record } },
+					archived: true,
+				}),
+			},
+			fetchImpl,
+		)
+		await pruneArchivedRuns(connection, fetchImpl)
+	} catch {
+		// Keeping logs must never change the run's result
+	}
 }
 
 /**

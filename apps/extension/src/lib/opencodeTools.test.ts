@@ -3,6 +3,7 @@ import { installFakeChrome } from '@/test/fakeChrome'
 import type { OpencodeConnection } from './opencode'
 import {
 	MAKE_FOLDER,
+	MAX_ARCHIVED_RUNS,
 	TOOLS_INSTRUCTIONS,
 	allowOriginCommand,
 	checkFolder,
@@ -22,6 +23,20 @@ const json = (status: number, body: unknown) =>
 
 type ToolReply = { content: { type: string; text: string }[]; isError?: boolean }
 
+interface SavedSession {
+	id: string
+	location: { directory: string }
+	time: { created: number; updated: number; archived?: number }
+	metadata?: { papaya?: { kind?: string } }
+}
+
+const savedRun = (n: number): SavedSession => ({
+	id: `ses_old_${n}`,
+	location: { directory: FOLDER },
+	time: { created: n, updated: n, archived: n + 1 },
+	metadata: { papaya: { kind: 'smart-group' } },
+})
+
 /**
  * A fake opencode: the client MCP handshake over a fake socket, sessions, and a "model"
  * that makes the given tool calls once prompted, then ends as told
@@ -35,6 +50,13 @@ function fakeOpencode(
 		end?: { outcome: 'succeeded' } | { outcome: 'failed'; message: string }
 		/** The model never finishes: only stopping ends the run */
 		hang?: boolean
+		sessions?: SavedSession[]
+		pageSize?: number
+		failList?: boolean
+		failListAtCursor?: string
+		failDelete?: string[]
+		failArchive?: boolean
+		children?: Record<string, SavedSession[]>
 	} = {},
 ) {
 	const requests: {
@@ -42,6 +64,7 @@ function fakeOpencode(
 		path: string
 		body?: unknown
 		headers: Record<string, string>
+		query: URLSearchParams
 	}[] = []
 	const replies: ToolReply[] = []
 	const deleted: string[] = []
@@ -102,7 +125,13 @@ function fakeOpencode(
 		const { pathname, searchParams } = new URL(url)
 		const headers = (init.headers ?? {}) as Record<string, string>
 		const body = init.body ? JSON.parse(String(init.body)) : undefined
-		requests.push({ method: init.method ?? 'GET', path: pathname, body, headers })
+		requests.push({
+			method: init.method ?? 'GET',
+			path: pathname,
+			body,
+			headers,
+			query: searchParams,
+		})
 		if (pathname === '/api/location') return json(200, { directory: HOME })
 		if (pathname === '/api/experimental/client-mcp/token') {
 			if (headers['x-opencode-ticket'] !== '1' || options.originRefused)
@@ -120,6 +149,32 @@ function fakeOpencode(
 		}
 		if (pathname === '/api/session' && init.method === 'POST')
 			return json(200, { data: { id: 'ses_1' } })
+		if (pathname === '/api/session') {
+			if (
+				options.failList ||
+				(options.failListAtCursor &&
+					searchParams.get('cursor') === options.failListAtCursor)
+			)
+				return json(500, { message: 'List failed' })
+			const parent = searchParams.get('parentID')
+			if (parent)
+				return json(200, {
+					data: options.children?.[parent] ?? [],
+					cursor: { next: null },
+				})
+			// Deliberately don't filter: Papaya must check before deleting anything
+			const sessions = [
+				...(options.sessions ?? []),
+				...(archived.length ? [{ ...savedRun(10_000), id: 'ses_1' }] : []),
+			]
+			const start = Number(searchParams.get('cursor')?.replace('page:', '') ?? 0)
+			const size = options.pageSize ?? 100
+			const next = start + size
+			return json(200, {
+				data: sessions.slice(start, next),
+				cursor: { next: next < sessions.length ? `page:${next}` : null },
+			})
+		}
 		if (pathname === '/api/session/ses_1/prompt') {
 			// The model calls the tools one at a time, like a model making tool calls
 			modelDone = (async () => {
@@ -155,11 +210,14 @@ function fakeOpencode(
 			return json(200, { interrupted: true })
 		}
 		if (pathname === '/api/session/ses_1' && init.method === 'PATCH') {
+			if (options.failArchive) return json(500, { message: 'Archive failed' })
 			archived.push(body as Record<string, unknown>)
 			return new Response(null, { status: 204 })
 		}
-		if (pathname === '/api/session/ses_1' && init.method === 'DELETE') {
-			deleted.push('ses_1')
+		if (/^\/api\/session\/[^/]+$/.test(pathname) && init.method === 'DELETE') {
+			const id = pathname.split('/').at(-1)!
+			if (options.failDelete?.includes(id)) return json(500, { message: 'Delete failed' })
+			deleted.push(id)
 			return new Response(null, { status: 204 })
 		}
 		return json(404, {})
@@ -458,4 +516,108 @@ describe('Smart group with tool calls', () => {
 			groupWithTools(TABS, { ...connection, folder: undefined }, fakeOpencode()),
 		).rejects.toThrow(MAKE_FOLDER)
 	})
+})
+
+describe('keeping archived Smart group runs', () => {
+	it('keeps the newest 50 by creation time, not list order or last viewed time', async () => {
+		const sessions = Array.from({ length: 55 }, (_, n) => ({
+			...savedRun(n),
+			time: { ...savedRun(n).time, updated: 100_000 - n },
+		})).reverse()
+		const server = fakeOpencode({ sessions })
+		await groupWithTools(TABS, connection, server)
+		await flush()
+		expect(MAX_ARCHIVED_RUNS).toBe(50)
+		expect(server.deleted).toEqual(Array.from({ length: 6 }, (_, n) => `ses_old_${n}`))
+		const listed = server.requests.filter(
+			(r) => r.path === '/api/session' && r.method === 'GET',
+		)
+		expect(listed[0].query.get('directory')).toBe(FOLDER)
+		expect(listed[0].query.get('archived')).toBe('true')
+		expect(server.requests.findIndex((r) => r.method === 'PATCH')).toBeLessThan(
+			server.requests.indexOf(listed[0]),
+		)
+	})
+
+	it('deletes only archived Smart group runs in the exact folder', async () => {
+		const other = [
+			{ ...savedRun(-1), id: 'active', time: { created: -1, updated: -1 } },
+			{ ...savedRun(-2), id: 'no-metadata', metadata: undefined },
+			{ ...savedRun(-3), id: 'other-kind', metadata: { papaya: { kind: 'other' } } },
+			{ ...savedRun(-4), id: 'no-kind', metadata: { papaya: {} } },
+			{ ...savedRun(-5), id: 'other-folder', location: { directory: '/Users/me/code' } },
+			{ ...savedRun(-6), id: 'child-folder', location: { directory: `${FOLDER}/child` } },
+		]
+		const server = fakeOpencode({
+			sessions: [...other, ...Array.from({ length: 50 }, (_, n) => savedRun(n))],
+		})
+		await groupWithTools(TABS, connection, server)
+		await flush()
+		expect(server.deleted).toEqual(['ses_old_0'])
+	})
+
+	it.each([0, 49])('deletes nothing when %i older logs fit with the new run', async (count) => {
+		const server = fakeOpencode({
+			sessions: Array.from({ length: count }, (_, n) => savedRun(n)),
+		})
+		await groupWithTools(TABS, connection, server)
+		await flush()
+		expect(server.deleted).toEqual([])
+	})
+
+	it('reads every page before choosing which logs to delete', async () => {
+		const server = fakeOpencode({
+			sessions: Array.from({ length: 105 }, (_, n) => savedRun(n)).reverse(),
+			pageSize: 17,
+		})
+		await groupWithTools(TABS, connection, server)
+		await flush()
+		expect(server.deleted).toEqual(Array.from({ length: 56 }, (_, n) => `ses_old_${n}`))
+		expect(server.requests.filter((r) => r.query.has('cursor'))).toHaveLength(6)
+	})
+
+	it('deletes nothing if a later page cannot be read', async () => {
+		const server = fakeOpencode({
+			sessions: Array.from({ length: 105 }, (_, n) => savedRun(n)),
+			pageSize: 60,
+			failListAtCursor: 'page:60',
+		})
+		await expect(groupWithTools(TABS, connection, server)).resolves.toEqual([])
+		await flush()
+		expect(server.requests.some((r) => r.query.get('cursor') === 'page:60')).toBe(true)
+		expect(server.deleted).toEqual([])
+	})
+
+	it('skips logs with children because the delete endpoint would delete them too', async () => {
+		const server = fakeOpencode({
+			sessions: Array.from({ length: 51 }, (_, n) => savedRun(n)),
+			children: {
+				ses_old_0: [{ ...savedRun(-1), id: 'unrelated-child', metadata: undefined }],
+			},
+		})
+		await groupWithTools(TABS, connection, server)
+		await flush()
+		expect(server.deleted).toEqual(['ses_old_1'])
+		expect(
+			server.requests.some((r) => r.method === 'DELETE' && r.path.endsWith('/ses_old_0')),
+		).toBe(false)
+	})
+
+	it.each(['list', 'delete', 'archive'])(
+		'a failing %s does not fail the run',
+		async (failure) => {
+			const server = fakeOpencode({
+				sessions: Array.from({ length: 51 }, (_, n) => savedRun(n)),
+				calls: [{ name: 'propose_group', arguments: { name: 'Rust', tabs: [1, 2] } }],
+				failList: failure === 'list',
+				failDelete: failure === 'delete' ? ['ses_old_0'] : [],
+				failArchive: failure === 'archive',
+			})
+			await expect(groupWithTools(TABS, connection, server)).resolves.toEqual([
+				{ name: 'Rust', tabIds: [101, 102] },
+			])
+			await flush()
+			expect(server.deleted).toEqual(failure === 'delete' ? ['ses_old_1'] : [])
+		},
+	)
 })
