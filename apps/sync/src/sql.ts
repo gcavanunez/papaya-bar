@@ -27,6 +27,7 @@ export class Db extends Context.Service<Db, Sql>()('papaya-sync/Db') {}
  * - browser: each signed-in browser, its token's hash (null once revoked) and its latest push
  * - entry: saved tabs, by the id the browser gave them, gzipped JSON, stored once
  * - push: every push; `base` 1 holds the whole index, 0 its change from the push before
+ * - web_session: signed in on the dashboard, by the hash of the cookie's secret
  */
 const MIGRATIONS = [
 	`CREATE TABLE user (
@@ -83,6 +84,16 @@ const MIGRATIONS = [
 		base INTEGER NOT NULL,
 		data BLOB NOT NULL,
 		UNIQUE (user_id, browser_id, seq)
+	);`,
+	// Signed in on the dashboard: sessions kept in a cookie, by the hash of their secret
+	`CREATE TABLE web_session (
+		id TEXT PRIMARY KEY,
+		user_id TEXT NOT NULL,
+		token_hash TEXT NOT NULL UNIQUE,
+		created INTEGER NOT NULL,
+		last_seen INTEGER NOT NULL,
+		expires INTEGER NOT NULL,
+		user_agent TEXT
 	);`,
 ]
 

@@ -59,6 +59,19 @@ To update: `git pull`, `bun install --production --no-save`, then
 `systemctl --user restart papaya-sync`. Logs: `journalctl --user -u papaya-sync`; each code sent
 leaves a line with Resend's id for it, never the code.
 
+## The dashboard
+
+The service's own address (`https://papaya.nucliuz.com/`) is a read-only dashboard, for any
+device on the tailnet: your phone, say. Sign in with an emailed code, then see each browser and
+its latest push, what it has open, its sessions and their tabs (by window and group, as links),
+each session's earlier versions, and every push it made. The one thing it changes is who is
+signed in: you there, or one of your browsers (Sign it out).
+
+Pages are written on the server (`src/web`), so they run on Cloudflare as they are. The session
+is a cookie (HttpOnly, SameSite=Lax; `__Host-` and Secure behind Caddy's HTTPS), lasting 30 days
+from its last use and stored only as a hash; form posts from other sites are refused. The one
+script shows times in your own time zone, and the page's CSP allows it by its hash alone.
+
 ## Signing in
 
 People on the allowlist ask for a 6-character code, emailed through

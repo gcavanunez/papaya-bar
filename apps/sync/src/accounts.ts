@@ -20,6 +20,8 @@ const MAX_ATTEMPTS = 5
 const CODES_PER_ADDRESS = 5
 /** How often a browser's last-seen time is written, at most */
 const SEEN_EVERY = MINUTE
+/** A dashboard session lasts this long from when it was last used */
+export const WEB_SESSION_TTL = 30 * 24 * 60 * MINUTE
 export const TOKEN_PREFIX = 'pb_'
 
 // Crockford's base32: no I, L, O or U, so a code survives being read aloud or retyped
@@ -74,9 +76,14 @@ export interface UserInfo {
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-function codeMessage(to: string, code: string, browserName: string | undefined): Email.Message {
+/** Where a code was asked for, for its email: in Papaya on a browser, or on the dashboard */
+function whereOf(browserName: string | undefined, webHost: string | undefined) {
+	if (webHost) return `on ${webHost}`
+	return browserName ? `in Papaya on ${cleanName(browserName)}` : 'in Papaya'
+}
+
+function codeMessage(to: string, code: string, where: string): Email.Message {
 	const minutes = CODE_TTL / MINUTE
-	const where = browserName ? `in Papaya on ${browserName}` : 'in Papaya'
 	const text = [
 		'Your Papaya sign-in code:',
 		'',
@@ -99,7 +106,7 @@ export interface Interface {
 	readonly users: Effect.Effect<ReadonlyArray<UserInfo>>
 	/** Let someone sign in; adding someone removed before brings their pushes back */
 	readonly addUser: (email: string) => Effect.Effect<UserInfo, InvalidInput>
-	/** Stop someone signing in and sign out every browser of theirs; their pushes are kept */
+	/** Stop someone signing in, and sign out every browser and dashboard session of theirs; their pushes are kept */
 	readonly removeUser: (email: string) => Effect.Effect<{ removed: boolean; signedOut: number }>
 	readonly findUser: (email: string) => Effect.Effect<User | undefined>
 	/**
@@ -110,6 +117,8 @@ export interface Interface {
 	readonly requestCode: (
 		email: string,
 		browserName?: string,
+		/** Asked for on the dashboard at this host, rather than in Papaya */
+		webHost?: string,
 	) => Effect.Effect<
 		{ readonly pending: string; readonly expires: number },
 		InvalidInput | TooManyRequests | EmailError
@@ -125,6 +134,15 @@ export interface Interface {
 		CodeRejected | InvalidInput
 	>
 	readonly authenticate: (token: string) => Effect.Effect<Caller | undefined>
+	/** Check a code; if it's right, start a session on the dashboard and return its secret, once */
+	readonly startWebSession: (input: {
+		readonly pending: string
+		readonly code: string
+		readonly userAgent?: string | undefined
+	}) => Effect.Effect<{ readonly session: string; readonly user: User }, CodeRejected>
+	/** Who a dashboard session belongs to; it lasts 30 days from when it was last used */
+	readonly authenticateWeb: (session: string) => Effect.Effect<User | undefined>
+	readonly endWebSession: (session: string) => Effect.Effect<void>
 	/** Revoke a browser's token: it stops at once. Its pushes stay, for its other browsers to see. */
 	readonly revokeBrowser: (userId: string, browserId: string) => Effect.Effect<boolean>
 }
@@ -147,7 +165,7 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 
 		const cleanup = () => sql.run('DELETE FROM code WHERE expires <= ?', now())
 
-		const requestCode: Interface['requestCode'] = (raw, browserName) =>
+		const requestCode: Interface['requestCode'] = (raw, browserName, webHost) =>
 			Effect.gen(function* () {
 				const address = normalizeEmail(raw)
 				if (!validEmail(address))
@@ -181,7 +199,7 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 				if (user) {
 					// In the background, so a listed address answers no slower than one off the list
 					yield* email
-						.send(codeMessage(address, code, browserName && cleanName(browserName)))
+						.send(codeMessage(address, code, whereOf(browserName, webHost)))
 						.pipe(
 							Effect.match({
 								onFailure: (error) =>
@@ -196,13 +214,10 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 				return { pending, expires: at + CODE_TTL }
 			})
 
-		const verifyCode: Interface['verifyCode'] = (input) =>
+		/** Whose code this is, if it's right: once, and only for the request it was sent for */
+		const checkCode = (pending: string, code: string) =>
 			Effect.gen(function* () {
-				if (!validBrowserId(input.browserId))
-					return yield* new InvalidInput({
-						message: "That isn't a browser id Papaya makes",
-					})
-				const key = hash(input.pending)
+				const key = hash(pending)
 				const row = sql.get<{
 					user_id: string | null
 					code_hash: string
@@ -226,7 +241,7 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 				if (row.attempts >= MAX_ATTEMPTS) return yield* burnt
 				const right =
 					row.user_id !== null &&
-					same(row.code_hash, hash(`${input.pending}:${sanitizeCode(input.code)}`))
+					same(row.code_hash, hash(`${pending}:${sanitizeCode(code)}`))
 				if (!right) {
 					// Kept, unusable, until it expires, so it still counts against the address's five
 					sql.run('UPDATE code SET attempts = attempts + 1 WHERE pending_hash = ?', key)
@@ -246,6 +261,16 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 						message: 'This address can no longer sign in',
 						final: true,
 					})
+				return user
+			})
+
+		const verifyCode: Interface['verifyCode'] = (input) =>
+			Effect.gen(function* () {
+				if (!validBrowserId(input.browserId))
+					return yield* new InvalidInput({
+						message: "That isn't a browser id Papaya makes",
+					})
+				const user = yield* checkCode(input.pending, input.code)
 				const token = `${TOKEN_PREFIX}${secret()}`
 				const name = cleanName(input.browserName)
 				const at = now()
@@ -307,6 +332,63 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 					browserName: row.name,
 				}
 			})
+
+		const startWebSession: Interface['startWebSession'] = (input) =>
+			Effect.gen(function* () {
+				const user = yield* checkCode(input.pending, input.code)
+				const session = secret()
+				const at = now()
+				sql.run('DELETE FROM web_session WHERE expires <= ?', at)
+				sql.run(
+					`INSERT INTO web_session (id, user_id, token_hash, created, last_seen, expires, user_agent)
+					 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+					`web_${secret(9)}`,
+					user.id,
+					hash(session),
+					at,
+					at,
+					at + WEB_SESSION_TTL,
+					input.userAgent?.slice(0, 300) ?? null,
+				)
+				Log.info('signed in on the dashboard', { user: user.email })
+				return { session, user }
+			})
+
+		const authenticateWeb: Interface['authenticateWeb'] = (session) =>
+			Effect.sync(() => {
+				const row = sql.get<{
+					id: string
+					last_seen: number
+					expires: number
+					user_id: string
+					email: string
+				}>(
+					`SELECT w.id, w.last_seen, w.expires, u.id AS user_id, u.email
+					 FROM web_session w JOIN user u ON u.id = w.user_id
+					 WHERE w.token_hash = ? AND u.removed IS NULL`,
+					hash(session),
+				)
+				if (!row) return undefined
+				const at = now()
+				if (row.expires <= at) {
+					sql.run('DELETE FROM web_session WHERE id = ?', row.id)
+					return undefined
+				}
+				// Sliding: 30 days from when it was last used, written at most once a minute
+				if (at - row.last_seen > SEEN_EVERY)
+					sql.run(
+						'UPDATE web_session SET last_seen = ?, expires = ? WHERE id = ?',
+						at,
+						at + WEB_SESSION_TTL,
+						row.id,
+					)
+				return { id: row.user_id, email: row.email }
+			})
+
+		const endWebSession: Interface['endWebSession'] = (session) =>
+			Effect.sync(
+				() => void sql.run('DELETE FROM web_session WHERE token_hash = ?', hash(session)),
+			)
 
 		const revokeBrowser: Interface['revokeBrowser'] = (userId, browserId) =>
 			Effect.sync(
@@ -371,6 +453,7 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 						const at = now()
 						sql.run('UPDATE user SET removed = ? WHERE id = ?', at, user.id)
 						sql.run('DELETE FROM code WHERE user_id = ?', user.id)
+						sql.run('DELETE FROM web_session WHERE user_id = ?', user.id)
 						const { changes } = sql.run(
 							'UPDATE browser SET token_hash = NULL, revoked = ? WHERE user_id = ? AND token_hash IS NOT NULL',
 							at,
@@ -383,6 +466,9 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 			requestCode,
 			verifyCode,
 			authenticate,
+			startWebSession,
+			authenticateWeb,
+			endWebSession,
 			revokeBrowser,
 		})
 	})

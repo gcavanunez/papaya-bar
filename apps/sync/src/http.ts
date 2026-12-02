@@ -8,8 +8,10 @@ import {
 	Unauthorized,
 	type ApiError,
 } from './errors'
+import { rateLimiter } from './limits'
 import * as Log from './log'
 import * as Pushes from './pushes'
+import { makeWeb } from './web/web'
 
 /**
  * The service's API, as a plain `Request → Response` function: Bun.serve runs it at home,
@@ -27,6 +29,8 @@ export const BODY_LIMIT = 8 * 1024 * 1024
 export interface RequestInfo {
 	/** The address the request came from, as the network rule saw it; rate limits key on it */
 	readonly client: string | undefined
+	/** Reached over HTTPS, as said by a trusted proxy */
+	readonly secure: boolean
 	readonly version: string
 }
 
@@ -70,19 +74,6 @@ function errorResponse(error: ApiError): Response {
 		Object.entries(fields).filter(([key]) => !['name', 'stack', 'cause'].includes(key)),
 	)
 	return json({ error: _tag, ...extra, message: error.message }, STATUS[_tag])
-}
-
-/** A sliding-window limit per key, in memory: enough for one service */
-export function rateLimiter() {
-	const hits = new Map<string, number[]>()
-	return (key: string, max: number, windowMs: number, now = Date.now()) => {
-		if (hits.size > 10_000) hits.clear()
-		const recent = (hits.get(key) ?? []).filter((at) => at > now - windowMs)
-		const allowed = recent.length < max
-		if (allowed) recent.push(now)
-		hits.set(key, recent)
-		return allowed
-	}
 }
 
 const decode =
@@ -340,12 +331,17 @@ export function makeHandler() {
 		},
 	]
 
+	const web = makeWeb()
+
 	/** Answer one request; never fails, every error becomes its response */
 	return (request: Request, info: RequestInfo): Effect.Effect<Response, never, Services> =>
 		Effect.gen(function* () {
+			const url = new URL(request.url)
+			// Everything outside /api is the dashboard, for people rather than Papaya
+			if (!url.pathname.startsWith('/api/') && url.pathname !== '/api')
+				return yield* web(request, info)
 			if (request.method === 'OPTIONS')
 				return new Response(null, { status: 204, headers: CORS })
-			const url = new URL(request.url)
 			const method = request.method === 'HEAD' ? 'GET' : request.method
 			let found: { route: Route; params: string[] } | undefined
 			let pathMatched = false

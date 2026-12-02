@@ -6,7 +6,7 @@ import { writePrivateJson } from './config'
 import * as Email from './email'
 import { makeHandler } from './http'
 import * as Log from './log'
-import { allowedPeer, clientAddress, parseRange, type Range } from './network'
+import { allowedPeer, clientAddress, isTrustedProxy, parseRange, type Range } from './network'
 import * as Pushes from './pushes'
 import * as SqlBun from './sql-bun'
 
@@ -86,7 +86,13 @@ export const run = (options: Options) =>
 								policy,
 							)
 							if (!allowedPeer(client, policy)) return forbidden()
-							return run(handle(request, { client, version: options.version }))
+							// Only the trusted proxy says whether the browser used HTTPS
+							const secure =
+								isTrustedProxy(peer, policy) &&
+								request.headers.get('x-forwarded-proto') === 'https'
+							return run(
+								handle(request, { client, secure, version: options.version }),
+							)
 						},
 					}),
 				catch: (error) =>
