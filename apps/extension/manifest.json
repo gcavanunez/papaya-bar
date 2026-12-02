@@ -25,7 +25,8 @@
 		"clipboardRead",
 		"system.display",
 		"sidePanel",
-		"sessions"
+		"sessions",
+		"alarms"
 	],
 	"background": {
 		"service_worker": "background.js",

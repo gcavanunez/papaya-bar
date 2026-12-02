@@ -21,7 +21,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useChromeTabs } from '@/hooks/useChromeTabs'
-import { useTinyBaseStore } from '@/hooks/useTinyBaseStore'
+import { useSync } from '@/hooks/useSync'
 import { useGlobalModals } from '@/hooks/useGlobalModals'
 import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
 import { useCommandPalette } from '@/hooks/useCommandPalette'
@@ -31,7 +31,7 @@ import { paletteShortcutLabel } from '@/lib/platform'
 
 const { open: openPalette } = useCommandPalette()
 const { confirmModalToggle, confirmOptions, confirmAction, cancelAction } = useGlobalConfirm()
-const { user, isLoggedIn, syncStatus } = useTinyBaseStore()
+const { connection, signedIn, status: syncStatus, summary: syncSummary } = useSync()
 const { groupColors, groupModalToggle, groupModalForm, onGroupFormSummit, mode } = useGlobalModals()
 
 const commit_hash = __COMMIT_HASH__
@@ -48,11 +48,11 @@ const isCurrent = (name: string) => {
 	return current === name || current.startsWith(`${name}.`)
 }
 
+/** Pushed, changes waiting to push, or a push that can't go through */
 const syncDot: Record<string, string> = {
-	connected: 'bg-green-500',
-	connecting: 'bg-amber-400',
-	disconnected: 'bg-slate-400',
-	error: 'bg-red-500',
+	pushed: 'bg-green-500',
+	behind: 'bg-amber-400',
+	problem: 'bg-red-500',
 }
 
 const { loadedTabs, initlisteners } = useChromeTabs()
@@ -70,7 +70,7 @@ useTitle(title)
 	<div class="flex min-h-full flex-1 flex-col">
 		<Popover v-slot="{ open, close }" as="template">
 			<header
-				class="dark:border-vercel-accents-2 sticky top-0 z-50 h-(--app-header-height) border-b border-slate-200 bg-white/90 backdrop-blur dark:bg-black/90"
+				class="dark:border-vercel-accents-2 h-(--app-header-height) sticky top-0 z-50 border-b border-slate-200 bg-white/90 backdrop-blur dark:bg-black/90"
 			>
 				<div class="page-container flex h-full items-center gap-6">
 					<router-link
@@ -103,7 +103,7 @@ useTitle(title)
 							</span>
 							<span
 								v-if="item.route === 'index' && tabCount"
-								class="dark:bg-vercel-accents-2 dark:text-vercel-accents-6 rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium text-slate-500 tabular-nums"
+								class="dark:bg-vercel-accents-2 dark:text-vercel-accents-6 rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium tabular-nums text-slate-500"
 							>
 								{{ tabCount }}
 							</span>
@@ -143,25 +143,23 @@ useTitle(title)
 								<span class="sr-only">Open account menu</span>
 								<UserCircleIcon class="size-5" aria-hidden="true" />
 								<span
-									v-if="isLoggedIn"
+									v-if="syncDot[syncStatus]"
 									:class="[
-										syncDot[syncStatus] ?? syncDot.disconnected,
-										'absolute top-1 right-1 size-2 rounded-full ring-2 ring-white dark:ring-black',
+										syncDot[syncStatus],
+										'absolute right-1 top-1 size-2 rounded-full ring-2 ring-white dark:ring-black',
 									]"
 								/>
 							</MenuButton>
 							<AppMenuItems width="w-60">
-								<div class="px-2.5 pt-1.5 pb-2">
+								<div class="px-2.5 pb-2 pt-1.5">
 									<p
 										class="truncate text-sm font-medium text-slate-900 dark:text-white"
 									>
-										{{ isLoggedIn ? user?.email : 'Not signed in' }}
+										{{ signedIn ? connection.email : 'Not signed in' }}
 									</p>
 									<p class="dark:text-vercel-accents-5 text-xs text-slate-500">
 										{{
-											isLoggedIn
-												? `Sync ${syncStatus}`
-												: 'Sign in to sync across devices'
+											signedIn ? syncSummary : 'Sign in to sync your browsers'
 										}}
 									</p>
 								</div>
@@ -223,7 +221,7 @@ useTitle(title)
 							{{ item.name }}
 							<span
 								v-if="item.route === 'index'"
-								class="dark:text-vercel-accents-5 text-xs text-slate-400 tabular-nums"
+								class="dark:text-vercel-accents-5 text-xs tabular-nums text-slate-400"
 							>
 								{{ tabCount }}
 							</span>

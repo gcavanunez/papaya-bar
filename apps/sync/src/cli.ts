@@ -173,7 +173,7 @@ const browsersList = Command.make('list', { user: userFlag }, (input) =>
 				yield* print(`${browser.name}  ${dim(browser.id)}`)
 				yield* print(
 					dim(
-						`  ${browser.signedOut ? `signed out ${ago(browser.signedOut)}` : `seen ${ago(browser.lastSeen)}`}  ·  ${head ? `pushed ${ago(head.at)} (#${head.seq}: ${head.sessions} sessions, ${head.tabs} tabs)` : 'never pushed'}`,
+						`  ${browser.signedOut ? `signed out ${ago(browser.signedOut)}` : `seen ${ago(browser.lastSeen)}`}  ·  ${head ? `pushed ${ago(head.at)} (#${head.seq}: ${plural(head.sessions, 'session')}, ${plural(head.tabs, 'tab')})` : 'never pushed'}`,
 					),
 				)
 			}

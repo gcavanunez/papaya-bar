@@ -2,10 +2,20 @@ import { cycleGroup, focusGroup, listOpenGroups } from './src/lib/tabGroups'
 import { HOME_ID, getOpenSessionId, isMigrated, listSessions } from './src/lib/library/store'
 import { createAutosaver } from './src/lib/library/autosave'
 import { createLibraryWriter } from './src/lib/library/writer'
+import { createSyncWorker } from './src/lib/sync/worker'
 
 // The only writer of the sessions library; pages send it library.* messages
 const library = createLibraryWriter()
 chrome.runtime.onMessage.addListener(library.onMessage)
+
+// Pushing the library to papaya-sync, when signed in (src/lib/sync/worker.ts)
+const sync = createSyncWorker()
+chrome.runtime.onMessage.addListener(sync.onMessage)
+chrome.alarms.onAlarm.addListener(sync.onAlarm)
+chrome.runtime.onStartup.addListener(() => {
+	sync.chromeStarted().catch((error) => console.warn('[papaya] sync', error))
+})
+sync.start().catch((error) => console.warn('[papaya] sync', error))
 
 // Autosave: the open session saves itself as its tabs change (src/lib/library/autosave.ts)
 const autosave = createAutosaver(library)

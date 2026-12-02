@@ -12,7 +12,7 @@ const PARK_QUEUE_KEY = 'papaya:parkQueue'
 
 /** Plan the move from the current old data; writes nothing */
 export async function previewMoveIn(): Promise<MigrationResult> {
-	const { initializeStore, getStoreContent } = await import('@/sync/store')
+	const { initializeStore, getStoreContent } = await import('./oldStore')
 	await initializeStore()
 	const stored = await chrome.storage.local.get([
 		SAVED_SESSIONS_KEY,

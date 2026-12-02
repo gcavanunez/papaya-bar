@@ -9,7 +9,7 @@
  *
  * The auth token is deliberately NOT included.
  */
-import { initializeStore, store, getStoreContent } from '@/sync/store'
+import { initializeStore, store, getStoreContent } from '@/lib/library/oldStore'
 import type { Content } from 'tinybase'
 import { exportLibrary, type LibraryBackup } from '@/lib/library/backup'
 import { getLibrary, sendCommand } from '@/lib/library/client'

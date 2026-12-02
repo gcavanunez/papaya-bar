@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SwitchDescription, SwitchGroup, SwitchLabel } from '@headlessui/vue'
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 import {
 	ArrowDownTrayIcon,
 	ArrowUpTrayIcon,
@@ -12,7 +12,6 @@ import { useColorMode } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { useSettings } from '@/hooks/useSettings'
 import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
-import { useLibrary } from '@/hooks/useLibrary'
 import {
 	downloadBackup,
 	getBackupStats,
@@ -23,33 +22,13 @@ import {
 import { pluralize } from '@/lib/format'
 import AppButton from '@/components/AppButton.vue'
 import AppSwitch from '@/components/forms/AppSwitch.vue'
+import BrowserNameField from '@/components/BrowserNameField.vue'
 import OpencodeSettings from '@/components/OpencodeSettings.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SegmentedControl from '@/components/forms/SegmentedControl.vue'
 
 const { settings, loadSettings } = useSettings()
 const { triggerConfirm } = useGlobalConfirm()
-const { browserName, renameBrowser } = useLibrary()
-
-/** The name being typed; follows the stored one until you edit it */
-const nameDraft = ref(browserName.value)
-watch(browserName, (name) => (nameDraft.value = name))
-
-let renaming = false
-async function saveBrowserName() {
-	if (renaming || nameDraft.value.trim() === browserName.value) return
-	renaming = true
-	try {
-		await renameBrowser(nameDraft.value)
-		toast(`This browser is now ${browserName.value}`)
-	} catch (e) {
-		console.error(e)
-		toast.error("Couldn't rename this browser")
-	} finally {
-		renaming = false
-		nameDraft.value = browserName.value
-	}
-}
 
 // Same storage key as the header toggle (useDark), so both stay in sync
 const { store: theme } = useColorMode({ modes: { light: '', dark: 'dark' } })
@@ -153,34 +132,7 @@ function onFileChange(e: Event) {
 			<section>
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">General</h2>
 				<div class="card dark:divide-vercel-accents-2 mt-3 divide-y divide-slate-100">
-					<form
-						class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4"
-						@submit.prevent="saveBrowserName"
-					>
-						<div class="min-w-60 flex-1">
-							<label
-								for="browser-name"
-								class="text-sm font-medium text-slate-900 dark:text-white"
-							>
-								This browser's name
-							</label>
-							<p class="dark:text-vercel-accents-5 mt-0.5 text-sm text-slate-500">
-								How your other browsers will know this one once sync is on. Leave it
-								empty to go back to the name Papaya picked.
-							</p>
-						</div>
-						<input
-							id="browser-name"
-							v-model="nameDraft"
-							type="text"
-							maxlength="60"
-							autocomplete="off"
-							:placeholder="browserName"
-							class="field h-8 w-56"
-							@blur="saveBrowserName"
-							@keydown.esc="nameDraft = browserName"
-						/>
-					</form>
+					<BrowserNameField />
 					<SwitchGroup as="div" class="flex items-center justify-between gap-6 px-5 py-4">
 						<div class="min-w-60 flex-1">
 							<SwitchLabel

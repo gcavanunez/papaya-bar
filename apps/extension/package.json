@@ -27,7 +27,6 @@
 		"defu": "^6.1.4",
 		"focus-visible": "^5.2.1",
 		"mini-svg-data-uri": "^1.4.4",
-		"partysocket": "^1.1.10",
 		"postcss-focus-visible": "^10.0.1",
 		"postcss-nested": "^7.0.2",
 		"posthtml-minify-classnames": "1.0.0-alpha.0",

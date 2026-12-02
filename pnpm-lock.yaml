@@ -4,6 +4,8 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+packageExtensionsChecksum: sha256-Hj8GRJCwVXyC2ujoxzYQtGptsWqlo919L3xFQz5uuJk=
+
 importers:
 
   .:
@@ -35,34 +37,6 @@ importers:
       typescript-eslint:
         specifier: ^8.23.0
         version: 8.37.0(eslint@9.31.0(jiti@2.4.2))(typescript@5.8.3)
-
-  apps/dashboard:
-    dependencies:
-      '@tailwindcss/vite':
-        specifier: ^4.1.11
-        version: 4.1.11(vite@7.0.4(@types/node@22.10.1)(jiti@2.4.2)(lightningcss@1.30.1)(yaml@2.6.1))
-      vue:
-        specifier: 3.5.17
-        version: 3.5.17(typescript@5.8.3)
-      vue-router:
-        specifier: 4.5.1
-        version: 4.5.1(vue@3.5.17(typescript@5.8.3))
-    devDependencies:
-      '@types/node':
-        specifier: ^22.10.1
-        version: 22.10.1
-      '@vitejs/plugin-vue':
-        specifier: 5.2.1
-        version: 5.2.1(vite@7.0.4(@types/node@22.10.1)(jiti@2.4.2)(lightningcss@1.30.1)(yaml@2.6.1))(vue@3.5.17(typescript@5.8.3))
-      tailwindcss:
-        specifier: ^4.1.11
-        version: 4.1.11
-      vite:
-        specifier: 7.0.4
-        version: 7.0.4(@types/node@22.10.1)(jiti@2.4.2)(lightningcss@1.30.1)(yaml@2.6.1)
-      vue-tsc:
-        specifier: ^3.0.1
-        version: 3.0.1(typescript@5.8.3)
 
   apps/extension:
     dependencies:
@@ -117,9 +91,6 @@ importers:
       mini-svg-data-uri:
         specifier: ^1.4.4
         version: 1.4.4
-      partysocket:
-        specifier: ^1.1.10
-        version: 1.1.10
       postcss-focus-visible:
         specifier: ^10.0.1
         version: 10.0.1(postcss@8.5.6)
@@ -153,7 +124,7 @@ importers:
     devDependencies:
       '@crxjs/vite-plugin':
         specifier: 2.0.3
-        version: 2.0.3
+        version: 2.0.3(vite@7.0.4(@types/node@22.10.1)(jiti@2.4.2)(lightningcss@1.30.1)(yaml@2.6.1))
       '@tailwindcss/forms':
         specifier: ^0.5.10
         version: 0.5.10(tailwindcss@4.1.11)
@@ -264,6 +235,8 @@ packages:
 
   '@crxjs/vite-plugin@2.0.3':
     resolution: {integrity: sha512-OfAzERiwBlLg7u/+aRExJVYlxx95IaYOSEMJpMzXcKqWPNBMlA1ppwC2nelHTIvF5LWxn5CEp6zqlHjLH9QGtg==}
+    peerDependencies:
+      vite: '*'
 
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
@@ -2659,7 +2632,7 @@ snapshots:
   '@cloudflare/workers-types@4.20240718.0':
     optional: true
 
-  '@crxjs/vite-plugin@2.0.3':
+  '@crxjs/vite-plugin@2.0.3(vite@7.0.4(@types/node@22.10.1)(jiti@2.4.2)(lightningcss@1.30.1)(yaml@2.6.1))':
     dependencies:
       '@rollup/pluginutils': 4.2.1
       '@webcomponents/custom-elements': 1.5.1
@@ -2677,6 +2650,7 @@ snapshots:
       react-refresh: 0.13.0
       rollup: 2.79.2
       rxjs: 7.5.7
+      vite: 7.0.4(@types/node@22.10.1)(jiti@2.4.2)(lightningcss@1.30.1)(yaml@2.6.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -3899,7 +3873,8 @@ snapshots:
 
   esutils@2.0.3: {}
 
-  event-target-polyfill@0.0.4: {}
+  event-target-polyfill@0.0.4:
+    optional: true
 
   execa@8.0.1:
     dependencies:
@@ -4341,6 +4316,7 @@ snapshots:
   partysocket@1.1.10:
     dependencies:
       event-target-polyfill: 0.0.4
+    optional: true
 
   path-browserify@1.0.1: {}
 

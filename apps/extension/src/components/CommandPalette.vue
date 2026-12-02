@@ -28,7 +28,6 @@ import TabFavicon from './TabFavicon.vue'
 import { useLibrary } from '@/hooks/useLibrary'
 import { useChromeTabs } from '@/hooks/useChromeTabs'
 import { useCommandPalette } from '@/hooks/useCommandPalette'
-import { useIntelligence } from '@/hooks/useIntelligence'
 import { isPaletteShortcut, paletteShortcutLabel } from '@/lib/platform'
 import { focusGroup, listOpenGroups, type OpenGroup } from '@/lib/tabGroups'
 
@@ -91,7 +90,6 @@ const {
 } = useLibrary()
 const { loadedTabs } = useChromeTabs()
 const { isOpen, close, toggle } = useCommandPalette()
-const { semanticSearch } = useIntelligence()
 
 const query = ref('')
 
@@ -215,8 +213,8 @@ const tabItems = computed<TabItem[]>(() => {
 		}))
 })
 
-// Saved-tab results are async (semantic ranking via the backend), so they live
-// in a ref updated by a debounced watcher rather than a computed.
+// Saved-tab results are async (sessions' tabs load from storage), so they live in a
+// ref updated by a debounced watcher rather than a computed.
 const savedTabResults = ref<SavedTabItem[]>([])
 let savedSearchSeq = 0
 
@@ -268,25 +266,9 @@ watchDebounced(
 		const all = await savedEntries()
 		if (seq !== savedSearchSeq) return
 
-		// 1. Instant local substring results.
 		const lower = term.toLowerCase()
-		const local = all.filter((e) => `${e.title} ${e.url}`.toLowerCase().includes(lower))
-		savedTabResults.value = local.slice(0, 6).map(toSavedItem)
-
-		// 2. Upgrade to semantic ranking when the backend is reachable.
-		if (term.length < 2) return
-		const ranked = await semanticSearch(
-			term,
-			all.slice(0, 300).map((e) => ({ stableId: e.key, title: e.title, url: e.url })),
-		)
-		if (!ranked || seq !== savedSearchSeq) return // stale or unavailable
-
-		const byKey = new Map(all.map((e) => [e.key, e]))
-		const ordered = ranked
-			.map((k) => byKey.get(k))
-			.filter((e): e is (typeof all)[number] => e != null)
-			.slice(0, 6)
-		if (ordered.length) savedTabResults.value = ordered.map(toSavedItem)
+		const found = all.filter((e) => `${e.title} ${e.url}`.toLowerCase().includes(lower))
+		savedTabResults.value = found.slice(0, 6).map(toSavedItem)
 	},
 	{ debounce: 250 },
 )
