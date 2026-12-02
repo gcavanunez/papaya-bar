@@ -66,8 +66,6 @@ const serve = Command.make(
 	},
 	(input) =>
 		Effect.gen(function* () {
-			// The database and its -wal/-shm files: nobody else on the machine reads them
-			process.umask(0o077)
 			const paths = files()
 			const config = resolve(yield* Effect.promise(() => readConfig(paths)))
 			const Server = yield* Effect.promise(() => import('./server'))
@@ -466,6 +464,9 @@ export const root = Command.make('papaya-sync').pipe(
  * Argument errors are already printed with the help.
  */
 export const program = Effect.suspend(() => {
+	// The database (and its -wal/-shm files) and the config: whichever command makes them
+	// first, nobody else on the machine reads them
+	process.umask(0o077)
 	Log.setQuiet(process.argv[2] !== 'serve')
 	return Command.run(root, { version: VERSION })
 }).pipe(
