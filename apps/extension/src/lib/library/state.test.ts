@@ -75,6 +75,30 @@ describe('device state', () => {
 		expect(one.get()).toEqual({ a: '3', b: '2' })
 		expect(two.get()).toEqual({ a: '3', b: '2' })
 	})
+
+	it('never goes back to its own older write when Chrome tells of it late', async () => {
+		const one = await chromeState('local', 'test:state', { a: '' })
+		const heard: string[] = []
+		one.subscribe((state) => heard.push(state.a))
+		await one.set({ a: '1' })
+		await one.set({ a: '2' })
+		await one.set({ a: '3' })
+		await settle()
+		expect(heard).toEqual(['1', '2', '3'])
+		expect(one.get().a).toBe('3')
+	})
+
+	it('a write that changes nothing still hears what another writes next', async () => {
+		const defaults = { a: '', b: '' }
+		const one = await chromeState('local', 'test:state', defaults)
+		const two = await chromeState('local', 'test:state', defaults)
+		await one.set({ a: 'x' })
+		await settle()
+		await one.set({ a: 'x' })
+		await two.set({ b: 'y' })
+		await settle()
+		expect(one.get()).toEqual({ a: 'x', b: 'y' })
+	})
 })
 
 describe('runtime state', () => {

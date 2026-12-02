@@ -118,9 +118,22 @@ export async function chromeState<T extends object>(
 	const read = async () => normalize(defaults, (await chrome.storage[area].get(key))[key])
 
 	let heard = false
+	/**
+	 * What this copy wrote, as JSON, until Chrome tells of it. Chrome tells of each write
+	 * after the fact, and in order. Until the last of this copy's own writes is told, what
+	 * Chrome tells was written before it (and that write took it in): hearing it would take
+	 * the cache back. The last one's value is the cache's, with whatever else it took in.
+	 */
+	const echoes: string[] = []
 	const onChanged: StorageListener = (changes, changedArea) => {
 		if (changedArea !== area || !(key in changes)) return
 		heard = true
+		if (echoes.length) {
+			const echo = echoes.indexOf(JSON.stringify(changes[key].newValue))
+			if (echo === -1) return
+			echoes.splice(0, echo + 1)
+			if (echoes.length) return
+		}
 		update(normalize(defaults, changes[key].newValue))
 	}
 	chrome.storage.onChanged.addListener(onChanged)
@@ -139,7 +152,18 @@ export async function chromeState<T extends object>(
 			}
 			update({ ...state, ...patch })
 			const write = writing.then(async () => {
-				await chrome.storage[area].set({ [key]: { ...(await read()), ...patch } })
+				const raw = (await chrome.storage[area].get(key))[key]
+				const next = { ...normalize(defaults, raw), ...patch }
+				const text = JSON.stringify(next)
+				// Nothing would change, and Chrome would tell no one: an echo would never come
+				if (text === JSON.stringify(raw)) return
+				echoes.push(text)
+				try {
+					await chrome.storage[area].set({ [key]: next })
+				} catch (error) {
+					echoes.splice(echoes.lastIndexOf(text), 1)
+					throw error
+				}
 			})
 			writing = write.catch((error) => console.warn('[papaya] could not save', key, error))
 			return write
