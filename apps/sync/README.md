@@ -38,6 +38,27 @@ Data lives in `~/.local/share/papaya-sync/papaya-sync.db`, settings in
 The admin commands change the database directly (safe while the service runs), so there is no
 admin password and nothing to manage over the network.
 
+## On hl-mango
+
+A checkout in `~/.local/share/papaya-sync/src`, linked into Bun's global
+bin (Bun comes from mise), run by systemd. Caddy answers `papaya.nucliuz.com` for the tailnet and
+403 for anyone else (`proxmox/caddy/Caddyfile`).
+
+```sh
+git clone --branch <branch> git@github.com:gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
+cd ~/.local/share/papaya-sync/src/apps/sync && bun install --production --no-save && bun link
+papaya-sync service remote tailnet
+papaya-sync service proxies 172.19.255.250
+papaya-sync service url https://papaya.nucliuz.com
+papaya-sync service email --from "Papaya <papaya@resend.nucliuz.com>" --key-from <file>
+papaya-sync users add you@example.com
+papaya-sync service install
+```
+
+To update: `git pull`, `bun install --production --no-save`, then
+`systemctl --user restart papaya-sync`. Logs: `journalctl --user -u papaya-sync`; each code sent
+leaves a line with Resend's id for it, never the code.
+
 ## Signing in
 
 People on the allowlist ask for a 6-character code, emailed through
