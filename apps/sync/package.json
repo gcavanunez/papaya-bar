@@ -1,5 +1,5 @@
 {
-	"name": "sync",
+	"name": "papaya-sync",
 	"description": "papaya-sync: where each of your browsers pushes its Papaya library, and looks at the others'",
 	"private": true,
 	"type": "module",

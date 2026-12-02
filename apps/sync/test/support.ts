@@ -15,7 +15,7 @@ export function testServices() {
 	const sql = openSql(':memory:')
 	const email: Email.Interface = {
 		ready: true,
-		send: (message) => Effect.sync(() => void sent.push(message)),
+		send: (message) => Effect.sync(() => void sent.push(message)).pipe(Effect.as(undefined)),
 	}
 	const now = () => at
 	const layer = Layer.mergeAll(Accounts.layer({ now }), Pushes.layer({ now })).pipe(

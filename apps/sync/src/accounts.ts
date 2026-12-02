@@ -183,11 +183,13 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 					yield* email
 						.send(codeMessage(address, code, browserName && cleanName(browserName)))
 						.pipe(
-							Effect.catch((error) =>
-								Effect.sync(() =>
+							Effect.match({
+								onFailure: (error) =>
 									Log.warn('sign-in email failed', { reason: error.message }),
-								),
-							),
+								// Resend's id finds the message in its dashboard; the code is never logged
+								onSuccess: (id) =>
+									Log.info('sign-in email sent', { to: address, id }),
+							}),
 							Effect.forkDetach,
 						)
 				}

@@ -6,7 +6,7 @@
 		"dev": "pnpm -r --parallel dev",
 		"dev:ext": "pnpm --filter extension dev",
 		"dev:dash": "pnpm --filter dashboard dev",
-		"dev:sync": "pnpm --filter sync dev",
+		"dev:sync": "pnpm --filter papaya-sync dev",
 		"build": "pnpm --filter dashboard build && pnpm --filter extension build",
 		"lint": "eslint . --fix",
 		"format": "prettier --write 'apps/*/src/**/*.{ts,vue,js}'"

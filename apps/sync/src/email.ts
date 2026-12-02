@@ -16,7 +16,8 @@ export interface Message {
 export interface Interface {
 	/** Whether sign-in codes can go out at all */
 	readonly ready: boolean
-	readonly send: (message: Message) => Effect.Effect<void, EmailError>
+	/** Resolves with the provider's id for the message, when it gives one */
+	readonly send: (message: Message) => Effect.Effect<string | undefined, EmailError>
 }
 
 export class Service extends Context.Service<Service, Interface>()('papaya-sync/Email') {}
@@ -49,13 +50,15 @@ const resend = (apiKey: string, from: string): Interface => ({
 					}),
 					signal: AbortSignal.timeout(15_000),
 				})
+				const body = (await response.json().catch(() => null)) as {
+					id?: unknown
+					message?: unknown
+				} | null
 				if (!response.ok) {
-					const body = (await response.json().catch(() => null)) as {
-						message?: unknown
-					} | null
 					const reason = typeof body?.message === 'string' ? `: ${body.message}` : ''
 					throw new Error(`Resend answered ${response.status}${reason}`)
 				}
+				return typeof body?.id === 'string' ? body.id : undefined
 			},
 			catch: (cause) =>
 				new EmailError({ message: cause instanceof Error ? cause.message : String(cause) }),
@@ -76,6 +79,7 @@ const outbox = (file: string, from: string): Interface => ({
 					},
 				)
 				await chmod(file, 0o600)
+				return undefined
 			},
 			catch: (cause) =>
 				new EmailError({ message: `Could not write ${file}: ${String(cause)}` }),
