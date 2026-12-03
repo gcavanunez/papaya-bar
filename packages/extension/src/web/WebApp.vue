@@ -5,7 +5,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import AppToasts from '@/components/AppToasts.vue'
+import AppToasts from '@papaya/ui/AppToasts.vue'
 import { checkSignedIn, errorText, signOut, user } from './api'
 import WebSignIn from './WebSignIn.vue'
 

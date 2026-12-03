@@ -8,7 +8,7 @@ import {
 } from '@heroicons/vue/16/solid'
 import type { Group, Tab, WindowsMap } from '@/types'
 import { getDisplayUrl } from '@/lib/format'
-import { button } from '@/lib/ui'
+import { button } from '@papaya/ui/button'
 import TabFavicon from './TabFavicon.vue'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 

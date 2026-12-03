@@ -20,12 +20,12 @@ import {
 	type ImportMode,
 } from '@/lib/dataBackup'
 import { pluralize } from '@/lib/format'
-import AppButton from '@/components/AppButton.vue'
-import AppSwitch from '@/components/forms/AppSwitch.vue'
+import AppButton from '@papaya/ui/AppButton.vue'
+import AppSwitch from '@papaya/ui/forms/AppSwitch.vue'
 import BrowserNameField from '@/components/BrowserNameField.vue'
 import OpencodeSettings from '@/components/OpencodeSettings.vue'
-import PageHeader from '@/components/PageHeader.vue'
-import SegmentedControl from '@/components/forms/SegmentedControl.vue'
+import PageHeader from '@papaya/ui/PageHeader.vue'
+import SegmentedControl from '@papaya/ui/forms/SegmentedControl.vue'
 
 const { settings, loadSettings } = useSettings()
 const { triggerConfirm } = useGlobalConfirm()

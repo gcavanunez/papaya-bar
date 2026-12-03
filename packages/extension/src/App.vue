@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppToasts from './components/AppToasts.vue'
+import AppToasts from '@papaya/ui/AppToasts.vue'
 </script>
 
 <template>

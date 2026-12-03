@@ -3,7 +3,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ComputerDesktopIcon } from '@heroicons/vue/16/solid'
-import EmptyState from '@/components/EmptyState.vue'
+import EmptyState from '@papaya/ui/EmptyState.vue'
 import { errorText, loadBrowsers } from './api'
 
 const router = useRouter()

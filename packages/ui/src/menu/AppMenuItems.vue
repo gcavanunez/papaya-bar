@@ -4,7 +4,7 @@
  * (useAnchoredPanel), so no scrolling list or card clips it.
  */
 import { MenuItems } from '@headlessui/vue'
-import { menuButtonOf, useAnchoredPanel } from '@/hooks/useAnchoredPanel'
+import { menuButtonOf, useAnchoredPanel } from '../useAnchoredPanel'
 
 const props = withDefaults(
 	defineProps<{

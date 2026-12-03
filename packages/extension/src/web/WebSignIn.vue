@@ -4,8 +4,8 @@
  * same form. papaya-sync keeps the session in a cookie; the address you came to stays.
  */
 import { nextTick, ref } from 'vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/forms/AppInput.vue'
+import AppButton from '@papaya/ui/AppButton.vue'
+import AppInput from '@papaya/ui/forms/AppInput.vue'
 import { SyncApiError } from '@/lib/sync/api'
 import { api, errorText, signIn } from './api'
 

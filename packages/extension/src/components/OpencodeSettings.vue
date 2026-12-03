@@ -26,9 +26,9 @@ import {
 	checkFolder,
 	type FolderStatus,
 } from '@/lib/opencodeTools'
-import AppButton from '@/components/AppButton.vue'
-import AppSwitch from '@/components/forms/AppSwitch.vue'
-import SearchInput from '@/components/forms/SearchInput.vue'
+import AppButton from '@papaya/ui/AppButton.vue'
+import AppSwitch from '@papaya/ui/forms/AppSwitch.vue'
+import SearchInput from '@papaya/ui/forms/SearchInput.vue'
 
 const connection = ref<OpencodeConnection | null>(null)
 const enabled = ref(false)

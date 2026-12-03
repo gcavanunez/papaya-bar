@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { button, type ButtonVariants } from '@/lib/ui'
+import { button, type ButtonVariants } from './button'
 
 withDefaults(
 	defineProps<{

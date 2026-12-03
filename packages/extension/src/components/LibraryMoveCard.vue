@@ -11,7 +11,7 @@ import { useLibrary } from '@/hooks/useLibrary'
 import { downloadBackup } from '@/lib/dataBackup'
 import { pluralize } from '@/lib/format'
 import type { MigrationResult } from '@/lib/library/migrate'
-import AppButton from '@/components/AppButton.vue'
+import AppButton from '@papaya/ui/AppButton.vue'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 

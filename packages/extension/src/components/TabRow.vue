@@ -11,7 +11,7 @@ import {
 import { Tab, HistoryMap, Group } from '@/types'
 import { computed, ref } from 'vue'
 import { getDisplayUrl } from '@/lib/format'
-import { button } from '@/lib/ui'
+import { button } from '@papaya/ui/button'
 import TabFavicon from './TabFavicon.vue'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 

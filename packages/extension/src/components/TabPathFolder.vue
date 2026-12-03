@@ -13,7 +13,7 @@ import {
 } from '@heroicons/vue/16/solid'
 import type { Group, Tab, WindowsMap } from '@/types'
 import { pluralize } from '@/lib/format'
-import { button } from '@/lib/ui'
+import { button } from '@papaya/ui/button'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 
 defineProps<{

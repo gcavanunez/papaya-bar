@@ -9,9 +9,9 @@ import {
 	WindowIcon,
 } from '@heroicons/vue/16/solid'
 import { tabGroupHex } from '@/hooks/useGlobalModals'
-import { button } from '@/lib/ui'
-import AppMenuItem from './menu/AppMenuItem.vue'
-import AppMenuItems from './menu/AppMenuItems.vue'
+import { button } from '@papaya/ui/button'
+import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
+import AppMenuItems from '@papaya/ui/menu/AppMenuItems.vue'
 
 type Props = {
 	tabs: Tab[]

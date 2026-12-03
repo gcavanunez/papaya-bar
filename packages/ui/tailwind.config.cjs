@@ -3,9 +3,13 @@
 // 	default: flattenColorPalette,
 // } = require('tailwindcss/lib/util/flattenColorPalette')
 
-/** @type {import('tailwindcss').Config} */
+/**
+ * Papaya's theme: Vercel's greys, Papaya's colors, and the forms plugin. Each app's
+ * stylesheet adds its own files to what Tailwind reads (`@source`).
+ * @type {import('tailwindcss').Config}
+ */
 module.exports = {
-	content: ['./index.html', './web.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
+	content: ['./src/**/*.{vue,ts}'],
 	darkMode: 'class',
 	theme: {
 		extend: {

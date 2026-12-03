@@ -12,7 +12,7 @@ import {
 } from '@heroicons/vue/16/solid'
 import type { Group, Tab, TabGroupBy, TabSection, WindowsMap } from '@/types'
 import { pluralize } from '@/lib/format'
-import { button } from '@/lib/ui'
+import { button } from '@papaya/ui/button'
 import TabFavicon from './TabFavicon.vue'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 

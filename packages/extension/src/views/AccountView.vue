@@ -10,10 +10,10 @@ import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
 import { useSync, type PendingSignIn } from '@/hooks/useSync'
 import { pluralize, timeAgo } from '@/lib/format'
 import { DEFAULT_SERVER, SyncApiError } from '@/lib/sync/api'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/forms/AppInput.vue'
+import AppButton from '@papaya/ui/AppButton.vue'
+import AppInput from '@papaya/ui/forms/AppInput.vue'
 import BrowserNameField from '@/components/BrowserNameField.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHeader from '@papaya/ui/PageHeader.vue'
 
 const sync = useSync()
 const {

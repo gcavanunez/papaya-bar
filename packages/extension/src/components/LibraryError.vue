@@ -6,7 +6,7 @@
 import { ref } from 'vue'
 import { ArrowPathIcon, ExclamationCircleIcon } from '@heroicons/vue/16/solid'
 import { useLibrary } from '@/hooks/useLibrary'
-import AppButton from '@/components/AppButton.vue'
+import AppButton from '@papaya/ui/AppButton.vue'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 

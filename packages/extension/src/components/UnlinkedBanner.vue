@@ -10,7 +10,7 @@ import { useLibrary } from '@/hooks/useLibrary'
 import { pluralize } from '@/lib/format'
 import { isOwnPage } from '@/lib/liveTabs'
 import { isRealUrl } from '@/lib/library/model'
-import AppButton from '@/components/AppButton.vue'
+import AppButton from '@papaya/ui/AppButton.vue'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 

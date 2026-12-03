@@ -11,10 +11,10 @@ import { ArrowsPointingInIcon, ChevronDownIcon, XMarkIcon } from '@heroicons/vue
 import type { SmartGroup } from '@/hooks/useSmartGroup'
 import { pluralize } from '@/lib/format'
 import type { Engine } from '@/lib/smartGroup'
-import { button } from '@/lib/ui'
-import AppButton from '@/components/AppButton.vue'
-import AppMenuItem from '@/components/menu/AppMenuItem.vue'
-import AppMenuItems from '@/components/menu/AppMenuItems.vue'
+import { button } from '@papaya/ui/button'
+import AppButton from '@papaya/ui/AppButton.vue'
+import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
+import AppMenuItems from '@papaya/ui/menu/AppMenuItems.vue'
 import TabFavicon from '@/components/TabFavicon.vue'
 
 const props = defineProps<{ smart: SmartGroup }>()

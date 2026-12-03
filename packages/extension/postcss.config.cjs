@@ -1,9 +1,2 @@
-module.exports = {
-	plugins: {
-		'postcss-nested': {},
-		'postcss-focus-visible': {
-			replaceWith: '[data-focus-visible-added]',
-		},
-		'@tailwindcss/postcss': {},
-	},
-}
+// Papaya's CSS processing, from the design system
+module.exports = require('@papaya/ui/postcss.config.cjs')
