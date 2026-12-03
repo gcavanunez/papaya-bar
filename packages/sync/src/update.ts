@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
  */
 
 /** The repository holding packages/sync: where `bun link` points the command */
-export const checkoutRoot = () => fileURLToPath(new URL('../../..', import.meta.url))
+export const checkoutRoot = () => path.resolve(fileURLToPath(new URL('../../..', import.meta.url)))
 
 /**
  * Where the steps find their tools: mise's shims (pnpm and node on hl-mango) and Bun's, as
