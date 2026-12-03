@@ -24,7 +24,7 @@ export interface RequestContext {
 	readonly userAgent: string | undefined
 	/** Reached over HTTPS, as said by a trusted proxy */
 	readonly secure: boolean
-	/** The host the browser used, for the sign-in email ("type it on papaya.nucliuz.com") */
+	/** The host the browser used, for the sign-in email ("type it on sync.example.com") */
 	readonly host: string
 	/** The dashboard's pending sign-in, from asking for a code */
 	readonly pending: string | undefined
@@ -128,7 +128,7 @@ export const originOf = (request: Request, secure: boolean) =>
 /**
  * Anything but a read that the browser says came from another site (or, without that,
  * another origin): a browser sends a site's cookies along with requests other sites make.
- * `same-site` is refused too, so other *.nucliuz.com services can't write here.
+ * `same-site` is refused too, so other services on the same domain can't write here.
  */
 export function crossSite(request: Request, origin: string) {
 	if (request.method === 'GET' || request.method === 'HEAD') return false

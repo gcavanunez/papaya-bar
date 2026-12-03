@@ -463,7 +463,7 @@ const proxies = Command.make(
 		ranges: Argument.String('range').pipe(
 			Argument.variadic(),
 			Argument.withDescription(
-				'Proxy addresses or IPv4 ranges, e.g. 172.19.255.250 (replaces the list)',
+				'Proxy addresses or IPv4 ranges, e.g. 192.0.2.10 (replaces the list)',
 			),
 		),
 		clear: Flag.Boolean('clear').pipe(
@@ -484,7 +484,7 @@ const proxies = Command.make(
 			)
 				return yield* Effect.fail(
 					new Error(
-						"Don't trust this machine's own loopback address as a proxy: any local program could then claim to be anyone. Trust the proxy's own address (Caddy in Docker: 172.19.255.250).",
+						"Don't trust this machine's own loopback address as a proxy: any local program could then claim to be anyone. Trust the proxy's own address (for Caddy in Docker, its container's).",
 					),
 				)
 			yield* set({ trustedProxies: ranges.length ? ranges : undefined })
@@ -500,9 +500,7 @@ const proxies = Command.make(
 const url = Command.make(
 	'url',
 	{
-		url: Argument.String('url').pipe(
-			Argument.withDescription('e.g. https://papaya.nucliuz.com'),
-		),
+		url: Argument.String('url').pipe(Argument.withDescription('e.g. https://sync.example.com')),
 	},
 	(input) =>
 		Effect.gen(function* () {
@@ -520,7 +518,7 @@ const email = Command.make(
 	{
 		from: Flag.String('from').pipe(
 			Flag.withDescription(
-				'Sender on a domain verified in Resend, e.g. "Papaya <papaya@resend.nucliuz.com>"',
+				'Sender on a domain verified in Resend, e.g. "Papaya <papaya@mail.example.com>"',
 			),
 		),
 		keyFrom: Flag.String('key-from').pipe(

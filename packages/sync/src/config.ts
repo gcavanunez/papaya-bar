@@ -20,7 +20,7 @@ export const ServiceConfig = Schema.Struct({
 	remote: Schema.optional(Schema.Literals(['none', 'tailnet'])),
 	/** Reverse proxies (addresses or IPv4 ranges) trusted to name the real client in X-Forwarded-For */
 	trustedProxies: Schema.optional(Schema.Array(Schema.String)),
-	/** Where browsers reach the service, e.g. `https://papaya.nucliuz.com`; shown by `service status` */
+	/** Where browsers reach the service, e.g. `https://sync.example.com`; shown by `service status` */
 	publicUrl: Schema.optional(Schema.String),
 	/** Who sign-in codes come from, on a domain verified in Resend */
 	emailFrom: Schema.optional(Schema.String),

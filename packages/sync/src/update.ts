@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 export const checkoutRoot = () => path.resolve(fileURLToPath(new URL('../../..', import.meta.url)))
 
 /**
- * Where the steps find their tools: mise's shims (pnpm and node on hl-mango) and Bun's, as
+ * Where the steps find their tools: mise's shims (where mise installs pnpm and node) and Bun's, as
  * the systemd unit has them, whether this runs from a login shell, ssh or the unit.
  */
 const toolPath = () =>

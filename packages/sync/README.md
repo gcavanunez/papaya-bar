@@ -4,8 +4,8 @@ Where each of your browsers pushes its Papaya library, and looks at the others'.
 `git push`: every browser is its own project, pushes only as itself, and reads the other browsers'
 pushes. Nothing is merged, and every push is kept.
 
-It runs on Bun with SQLite: at home on hl-mango as a systemd user service (port 28018), and later
-on Cloudflare from the same code.
+It runs on Bun with SQLite: at home as a systemd user service (port 28018), and later on
+Cloudflare from the same code.
 
 ## Run it here
 
@@ -32,35 +32,36 @@ Data lives in `~/.local/share/papaya-sync/papaya-sync.db`, settings in
 | `service update [--force]`                        | Pull this checkout's branch, install, build the dashboard, restart, wait till it answers |
 | `service install \| uninstall`                    | The systemd user unit (`systemd/papaya-sync.service`)                                    |
 | `service remote <none\|tailnet>`                  | This machine only, or your tailnet too                                                   |
-| `service proxies <range…> \| --clear`             | Which reverse proxies' X-Forwarded-For to believe (Caddy: `172.19.255.250`)              |
+| `service proxies <range…> \| --clear`             | Which reverse proxies' X-Forwarded-For to believe (your Caddy's address, say)            |
 | `service url <url>`                               | Where your browsers reach it                                                             |
 | `service email --from <sender> --key-from <file>` | Resend; the file holds the key, or JSON with `resendApiKey`                              |
 
 The admin commands change the database directly (safe while the service runs), so there is no
 admin password and nothing to manage over the network.
 
-## On hl-mango
+## Running it as a service
 
-A checkout in `~/.local/share/papaya-sync/src`, linked into Bun's global bin (Bun comes from
-mise), run by systemd. Caddy answers `papaya.nucliuz.com` for the tailnet and 403 for anyone else
-(`proxmox/caddy/Caddyfile`).
+On a Linux machine with Bun, Node and pnpm: a checkout (here in `~/.local/share/papaya-sync/src`),
+linked into Bun's global bin, run by systemd as a user service. For HTTPS, put a reverse proxy in
+front (Caddy, say) that answers your tailnet only, and tell papaya-sync to believe its
+X-Forwarded-For.
 
 ```sh
-git clone --branch <branch> git@github.com:gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
+git clone https://github.com/gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
 cd ~/.local/share/papaya-sync/src && pnpm install --frozen-lockfile && pnpm run build:web
 (cd packages/sync && bun link)
 papaya-sync service remote tailnet
-papaya-sync service proxies 172.19.255.250
-papaya-sync service url https://papaya.nucliuz.com
-papaya-sync service email --from "Papaya <papaya@resend.nucliuz.com>" --key-from <file>
+papaya-sync service proxies 192.0.2.10                     # your reverse proxy's address
+papaya-sync service url https://sync.example.com
+papaya-sync service email --from "Papaya <papaya@mail.example.com>" --key-from <file>
 papaya-sync users add you@example.com
 papaya-sync service install
 ```
 
-To update, after a push to the branch it follows (`gc/sync-server` for now):
+To update, after a push to the branch the checkout follows:
 
 ```sh
-papaya-sync service update        # or from the Mac: ssh hl-mango '~/.bun/bin/papaya-sync service update'
+papaya-sync service update        # or over ssh: ssh <server> '~/.bun/bin/papaya-sync service update'
 ```
 
 It refuses a checkout with changes of its own, pulls (fast-forward only) and lists what came in,
@@ -74,7 +75,7 @@ leaves a line with Resend's id for it, never the code.
 
 ## The dashboard
 
-The service's own address (`https://papaya.nucliuz.com/`) is a read-only dashboard, for any
+The service's own address (say `https://sync.example.com/`) is a read-only dashboard, for any
 device on the tailnet: your phone, say. Sign in with an emailed code, then pick a browser: its
 sessions, their tabs and their History, on the extension's own Sessions pages.
 

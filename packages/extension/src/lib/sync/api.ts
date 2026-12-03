@@ -14,8 +14,11 @@ import { FetchHttpClient } from 'effect/http'
 export type { BrowserInfo, PushInfo }
 export type PushRequest = PushInput
 
-/** Where papaya-sync runs at home, for your tailnet */
-export const DEFAULT_SERVER = 'https://papaya.nucliuz.com'
+/**
+ * Your papaya-sync's address, filled in on the Account page: VITE_PAPAYA_SYNC_URL when built
+ * (in packages/extension/.env.local, which git ignores), or nothing to fill in.
+ */
+export const DEFAULT_SERVER: string = import.meta.env.VITE_PAPAYA_SYNC_URL ?? ''
 
 /**
  * What papaya-sync answered instead, or `Offline` when it couldn't be reached. `tag` is the
@@ -36,7 +39,7 @@ export class SyncApiError extends Error {
 }
 
 /**
- * The server's address as typed, made whole: `papaya.nucliuz.com` is https, a bare
+ * The server's address as typed, made whole: `sync.example.com` is https, a bare
  * localhost or 127.0.0.1 is http; anything after the host is dropped.
  */
 export function normalizeServer(input: string): string {

@@ -2,8 +2,8 @@ import { Context, Effect, Layer } from 'effect'
 import { EmailError } from './errors'
 
 /**
- * The email seam: sign-in codes go out through Resend, which works the same from hl-mango
- * and from a Cloudflare Worker. In development and tests they're appended to an outbox file
+ * The email seam: sign-in codes go out through Resend, which works the same from a home
+ * server and from a Cloudflare Worker. In development and tests they're appended to an outbox file
  * instead, so a code never reaches anyone's inbox or the log.
  */
 export interface Message {
@@ -23,7 +23,7 @@ export interface Interface {
 export class Service extends Context.Service<Service, Interface>()('papaya-sync/Email') {}
 
 export interface Options {
-	/** `Name <address>` on a domain verified in Resend, e.g. `Papaya <papaya@resend.nucliuz.com>` */
+	/** `Name <address>` on a domain verified in Resend, e.g. `Papaya <papaya@mail.example.com>` */
 	readonly from?: string | undefined
 	readonly resendApiKey?: string | undefined
 	/** Development and tests: append each message to this file (0600) instead of sending it */

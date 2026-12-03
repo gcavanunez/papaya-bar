@@ -1,6 +1,6 @@
 /**
  * `service update` runs in the checkout papaya-sync runs from: finding it, its commit, and
- * running a step there. (The update itself is checked on hl-mango, where it pulls for real.)
+ * running a step there. (The update itself is checked on a real server, where it pulls for real.)
  */
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'

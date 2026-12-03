@@ -211,6 +211,7 @@ onMounted(() => void sync.ready())
 						id="sync-server"
 						v-model="server"
 						label="Your papaya-sync"
+						placeholder="sync.example.com"
 						autocomplete="url"
 						spellcheck="false"
 						required

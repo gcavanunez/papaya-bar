@@ -8,7 +8,7 @@ import { chromeState, type ChromeStateOptions, type StateStore } from '@/lib/lib
 export const CONNECTION_KEY = 'sync:connection'
 
 export interface SyncConnection {
-	/** The papaya-sync this browser pushes to, e.g. https://papaya.nucliuz.com */
+	/** The papaya-sync this browser pushes to, e.g. https://sync.example.com */
 	server: string
 	/** This browser's own token (pb_…); '' when signed out */
 	token: string

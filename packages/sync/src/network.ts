@@ -39,7 +39,7 @@ export const allowedPeer = (address: string | undefined, policy: Policy) => {
 	return policy.remote === 'tailnet' && isTailnet(address)
 }
 
-/** One IPv4 or IPv6 address, or an IPv4 network such as `172.19.0.0/16` */
+/** One IPv4 or IPv6 address, or an IPv4 network such as `192.0.2.0/24` */
 export type Range =
 	| { readonly kind: 'ipv4'; readonly base: number; readonly bits: number }
 	| { readonly kind: 'exact'; readonly address: string }
