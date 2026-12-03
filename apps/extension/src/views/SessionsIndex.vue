@@ -2,6 +2,9 @@
 /**
  * The sessions library: every session in one list. Switch into any of them; the open one
  * saves itself, so the one you leave is kept as you left it.
+ *
+ * It also shows another browser's sessions as that browser pushed them (useLibraryView),
+ * read-only: in the extension when you pick that browser, and on papaya-sync's dashboard.
  */
 import { computed, ref, watch } from 'vue'
 import { differenceInCalendarDays, format } from 'date-fns'
@@ -14,13 +17,14 @@ import {
 	ArrowUturnLeftIcon,
 	ArrowsRightLeftIcon,
 	BookmarkIcon,
+	DocumentDuplicateIcon,
 	EllipsisHorizontalIcon,
 	HomeIcon,
 	MagnifyingGlassIcon,
 	TrashIcon,
 } from '@heroicons/vue/16/solid'
 import { toast } from 'vue-sonner'
-import { useLibrary } from '@/hooks/useLibrary'
+import { useLibraryView } from '@/hooks/useLibraryView'
 import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
 import { pluralize, recencyBucket, timeAgo } from '@/lib/format'
 import { savedSessionToData, type OldSavedSession } from '@/lib/library/migrate'
@@ -30,14 +34,17 @@ import { button } from '@/lib/ui'
 import AppButton from '@/components/AppButton.vue'
 import AppMenuItem from '@/components/menu/AppMenuItem.vue'
 import AppMenuItems from '@/components/menu/AppMenuItems.vue'
+import BrowserSwitcher from '@/components/BrowserSwitcher.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LibraryError from '@/components/LibraryError.vue'
 import LibraryMoveCard from '@/components/LibraryMoveCard.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import PushedNotice from '@/components/PushedNotice.vue'
 import SearchInput from '@/components/forms/SearchInput.vue'
 import TabFavicon from '@/components/TabFavicon.vue'
 import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
 
+const view = useLibraryView()
 const {
 	ready,
 	migrated,
@@ -47,14 +54,11 @@ const {
 	lastUsed,
 	library,
 	getData,
-	switchTo,
-	saveCopy,
-	openCopy,
-	createSession,
-	archive,
-	unarchive,
-	remove,
-} = useLibrary()
+	local,
+	pushed,
+	browsers,
+	openError,
+} = view
 const { triggerConfirm } = useGlobalConfirm()
 
 const search = ref('')
@@ -136,7 +140,7 @@ const exact = (ts: number) => (ts ? format(ts, 'EEE, MMM d yyyy · h:mm a') : ''
 // ---------- Actions ----------
 
 const confirmDelete = (session: SessionSummary) => {
-	triggerConfirm(() => void remove(session.id), {
+	triggerConfirm(() => void local?.remove(session.id), {
 		title: 'Delete this session?',
 		message: `“${session.name}”, its ${pluralize(session.tabCount, 'tab')} and its History will be removed.`,
 		confirmLabel: 'Delete',
@@ -162,7 +166,7 @@ async function onFileChange(event: Event) {
 		const parsed = JSON.parse(await file.text()) as OldSavedSession
 		const data: SessionContent = savedSessionToData(parsed)
 		const name = parsed.title?.trim() || file.name.replace(/\.json$/, '')
-		await createSession({ name, description: parsed.description ?? '' }, data)
+		await local?.createSession({ name, description: parsed.description ?? '' }, data)
 		toast(`Imported ${name}`)
 	} catch (e) {
 		toast.error(e instanceof Error ? e.message : 'Import failed')
@@ -173,10 +177,14 @@ async function onFileChange(event: Event) {
 <template>
 	<div class="page-container py-8">
 		<PageHeader
-			title="Sessions"
-			description="Everything you've worked on. Switch into any session; the one you leave is saved as you left it."
+			:title="pushed ? pushed.name : 'Sessions'"
+			:description="
+				pushed
+					? `Its sessions, as it pushed them. Pick one to see its tabs.`
+					: `Everything you've worked on. Switch into any session; the one you leave is saved as you left it.`
+			"
 		>
-			<template #actions>
+			<template v-if="local" #actions>
 				<AppButton @click="fileInput?.click()">
 					<ArrowUpTrayIcon class="size-4" aria-hidden="true" />
 					Import
@@ -185,7 +193,7 @@ async function onFileChange(event: Event) {
 					intent="primary"
 					:disabled="!migrated"
 					title="Save your open tabs as a new session; they stay open"
-					@click="saveCopy()"
+					@click="local.saveCopy()"
 				>
 					<BookmarkIcon class="size-4" aria-hidden="true" />
 					Save open tabs
@@ -200,10 +208,21 @@ async function onFileChange(event: Event) {
 			</template>
 		</PageHeader>
 
+		<BrowserSwitcher class="mt-5" :choices="browsers" />
+
 		<div class="mt-6 max-w-xl space-y-4 empty:hidden">
-			<LibraryError />
-			<LibraryMoveCard />
-			<UnlinkedBanner />
+			<template v-if="local">
+				<LibraryError />
+				<LibraryMoveCard />
+				<UnlinkedBanner />
+			</template>
+			<PushedNotice v-else-if="pushed" :pushed="pushed" />
+			<p
+				v-else-if="openError"
+				class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+			>
+				{{ openError }}
+			</p>
 		</div>
 
 		<template v-if="migrated">
@@ -255,7 +274,7 @@ async function onFileChange(event: Event) {
 
 							<div class="min-w-0 flex-1">
 								<router-link
-									:to="{ name: 'sessions.show', params: { uid: session.id } }"
+									:to="view.sessionRoute(session.id)"
 									class="block truncate text-sm font-medium text-slate-900 after:absolute after:inset-0 focus-visible:outline-none dark:text-white"
 								>
 									{{ session.name }}
@@ -268,7 +287,9 @@ async function onFileChange(event: Event) {
 									<time :title="exact(lastUsed(session))">
 										{{
 											session.status === 'open'
-												? 'open now'
+												? pushed
+													? 'open there'
+													: 'open now'
 												: relative(lastUsed(session))
 										}}
 									</time>
@@ -294,10 +315,10 @@ async function onFileChange(event: Event) {
 									Open
 								</span>
 								<AppButton
-									v-else-if="session.status !== 'archived'"
+									v-else-if="local && session.status !== 'archived'"
 									size="sm"
 									:title="`Switch to ${session.name}: ${openSession?.name ?? 'the open session'} is saved and closed`"
-									@click="switchTo(session.id)"
+									@click="local.switchTo(session.id)"
 								>
 									<ArrowsRightLeftIcon class="size-3.5" aria-hidden="true" />
 									Switch to
@@ -314,11 +335,21 @@ async function onFileChange(event: Event) {
 									</MenuButton>
 									<AppMenuItems width="w-52">
 										<AppMenuItem
-											v-if="session.status !== 'open'"
+											v-if="
+												view.openCopy &&
+												(pushed || session.status !== 'open')
+											"
 											:icon="ArrowTopRightOnSquareIcon"
-											@click="openCopy(session.id)"
+											@click="view.openCopy(session.id)"
 										>
 											Open a copy
+										</AppMenuItem>
+										<AppMenuItem
+											v-if="view.copyHere"
+											:icon="DocumentDuplicateIcon"
+											@click="view.copyHere(session.id)"
+										>
+											Copy to this browser
 										</AppMenuItem>
 										<AppMenuItem
 											:icon="ArrowDownTrayIcon"
@@ -328,20 +359,22 @@ async function onFileChange(event: Event) {
 										</AppMenuItem>
 										<template
 											v-if="
-												session.status !== 'open' && session.kind !== 'home'
+												local &&
+												session.status !== 'open' &&
+												session.kind !== 'home'
 											"
 										>
 											<AppMenuItem
 												v-if="session.status === 'archived'"
 												:icon="ArrowUturnLeftIcon"
-												@click="unarchive(session.id)"
+												@click="local.unarchive(session.id)"
 											>
 												Unarchive
 											</AppMenuItem>
 											<AppMenuItem
 												v-else
 												:icon="ArchiveBoxArrowDownIcon"
-												@click="archive(session.id)"
+												@click="local.archive(session.id)"
 											>
 												Archive
 											</AppMenuItem>
@@ -377,7 +410,11 @@ async function onFileChange(event: Event) {
 					v-else
 					:icon="BookmarkIcon"
 					:title="showArchived ? 'Nothing archived' : 'No sessions yet'"
-					description="Save your open tabs as a session to come back to them later."
+					:description="
+						pushed
+							? `${pushed.name} hasn't pushed any sessions.`
+							: 'Save your open tabs as a session to come back to them later.'
+					"
 				/>
 			</div>
 		</template>

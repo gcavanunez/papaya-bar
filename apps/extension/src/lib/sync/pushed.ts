@@ -1,0 +1,57 @@
+/**
+ * Another browser's library as it pushed it: the same library code (sessions, their
+ * checkpoints, their tabs) over a push read from papaya-sync, and read-only. The extension
+ * shows your other browsers with it, and the dashboard at the service's own address shows
+ * all of them, so both look like the Sessions pages they are.
+ */
+import type { Content } from 'tinybase'
+import type { ContentBlobs } from '@/lib/library/blobs'
+import type { SessionContent } from '@/lib/library/model'
+import { memoryDevice, memoryRuntime } from '@/lib/library/state'
+import { createLibrary, type Library } from '@/lib/library/store'
+import type { PushInfo, SyncApi } from './api'
+
+export interface PushedLibrary {
+	lib: Library
+	push: PushInfo
+}
+
+const READ_ONLY = "Another browser's sessions can't be changed from here"
+
+/** Saved tabs by id, read from the server the first time they're wanted, then kept */
+function serverBlobs(readEntries: SyncApi['readEntries']): ContentBlobs {
+	const cache = new Map<string, SessionContent>()
+	const refuse = () => Promise.reject(new Error(READ_ONLY))
+	async function getMany(ids: string[]): Promise<Map<string, SessionContent>> {
+		const wanted = [...new Set(ids)].filter((id) => id && !cache.has(id))
+		for (let i = 0; i < wanted.length; i += 500) {
+			const { entries } = await readEntries(wanted.slice(i, i + 500))
+			for (const [id, content] of Object.entries(entries))
+				cache.set(id, content as SessionContent)
+		}
+		return new Map(ids.filter((id) => cache.has(id)).map((id) => [id, cache.get(id)!]))
+	}
+	return {
+		get: async (id) => (await getMany([id])).get(id) ?? null,
+		getMany,
+		set: refuse,
+		delete: refuse,
+		ids: async () => [...cache.keys()],
+	}
+}
+
+/** A push as a library: its sessions, open as that browser had them open */
+export async function openPushedLibrary(
+	api: Pick<SyncApi, 'read' | 'readEntries'>,
+	pushId: string,
+): Promise<PushedLibrary> {
+	const { push, index } = await api.read(pushId)
+	const device = memoryDevice()
+	await device.set({ openSessionId: push.openSessionId })
+	const lib: Library = {
+		...createLibrary(serverBlobs(api.readEntries), device, memoryRuntime()),
+		dropEntries: () => Promise.reject(new Error(READ_ONLY)),
+	}
+	lib.store.setContent([index.tables, index.values] as Content)
+	return { lib, push }
+}

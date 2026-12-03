@@ -3,6 +3,9 @@
  * One session: its tabs (by window and group), its History, and edits. Edits to a
  * closed session save at once, each with Undo. History holds the states it can go back
  * to: look at one, open a copy of it, or restore it.
+ *
+ * Another browser's session (useLibraryView) shows the same way, read-only: its tabs and
+ * History, to open here or copy over, but not to change.
  */
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -16,12 +19,13 @@ import {
 	ArrowsRightLeftIcon,
 	BookmarkIcon,
 	ChevronRightIcon,
+	DocumentDuplicateIcon,
 	EllipsisHorizontalIcon,
 	PencilIcon,
 	TrashIcon,
 	XMarkIcon,
 } from '@heroicons/vue/16/solid'
-import { useLibrary } from '@/hooks/useLibrary'
+import { useLibraryView } from '@/hooks/useLibraryView'
 import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
 import { getDisplayUrl, pluralize, timeAgo } from '@/lib/format'
 import { removeGroup, removeTab, renameGroup, ungroup, type Edit } from '@/lib/library/edits'
@@ -43,6 +47,7 @@ import AppTextarea from '@/components/forms/AppTextarea.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import LibraryError from '@/components/LibraryError.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import PushedNotice from '@/components/PushedNotice.vue'
 import SavedStatus from '@/components/SavedStatus.vue'
 import TabFavicon from '@/components/TabFavicon.vue'
 import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
@@ -50,6 +55,7 @@ import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
 const props = defineProps<{ uid: string }>()
 const router = useRouter()
 const { triggerConfirm } = useGlobalConfirm()
+const view = useLibraryView()
 const {
 	ready,
 	sessions,
@@ -59,16 +65,9 @@ const {
 	openError,
 	getContent,
 	listCheckpoints,
-	switchTo,
-	openCopy,
-	rename,
-	setNotes,
-	archive,
-	unarchive,
-	remove,
-	restoreCheckpoint,
-	saveEdits,
-} = useLibrary()
+	local,
+	pushed,
+} = view
 
 const session = computed(() => sessions.value.find((s) => s.id === props.uid) ?? null)
 const isOpen = computed(() => session.value?.status === 'open')
@@ -119,7 +118,7 @@ watch(
 
 // ---------- Editing a closed session: each edit saves at once, with Undo ----------
 
-const canEdit = computed(() => !!session.value && !isOpen.value && !selectedId.value)
+const canEdit = computed(() => !!local && !!session.value && !isOpen.value && !selectedId.value)
 const editToasts = new Set<string | number>()
 function dismissEditToasts() {
 	for (const id of editToasts) toast.dismiss(id)
@@ -133,7 +132,7 @@ function commit(next: SessionContent) {
 	const data = JSON.parse(JSON.stringify(next)) as SessionContent
 	unsaved.value++
 	saving = saving
-		.then(() => saveEdits(id, data))
+		.then(() => local?.saveEdits(id, data))
 		.catch((error) => {
 			toast.error(
 				`Couldn't save that change: ${error instanceof Error ? error.message : error}`,
@@ -274,7 +273,7 @@ function confirmRestore() {
 	const checkpoint = selected.value
 	if (!checkpoint || !session.value) return
 	const run = async () => {
-		await afterSaving(() => restoreCheckpoint(props.uid, checkpoint.id))
+		await afterSaving(async () => local?.restoreCheckpoint(props.uid, checkpoint.id))
 		selectedId.value = null
 	}
 	if (!isOpen.value) return void run()
@@ -297,8 +296,8 @@ function openMeta() {
 }
 async function saveMeta() {
 	if (meta.name.trim() && meta.name.trim() !== session.value?.name)
-		await rename(props.uid, meta.name.trim())
-	if (meta.notes !== session.value?.description) await setNotes(props.uid, meta.notes)
+		await local?.rename(props.uid, meta.name.trim())
+	if (meta.notes !== session.value?.description) await local?.setNotes(props.uid, meta.notes)
 	editingMeta.value = false
 }
 
@@ -306,8 +305,8 @@ function confirmDelete() {
 	if (!session.value) return
 	triggerConfirm(
 		async () => {
-			await afterSaving(() => remove(props.uid))
-			void router.push({ name: 'sessions' })
+			await afterSaving(async () => local?.remove(props.uid))
+			void router.push(view.indexRoute())
 		},
 		{
 			title: 'Delete this session?',
@@ -323,20 +322,26 @@ function confirmDelete() {
 		<PageHeader :title="session.name">
 			<template #breadcrumb>
 				<router-link
-					:to="{ name: 'sessions' }"
+					:to="view.indexRoute()"
 					class="hover:text-slate-900 dark:hover:text-white"
 				>
-					Sessions
+					{{ pushed ? pushed.name : 'Sessions' }}
 				</router-link>
 				<ChevronRightIcon class="size-3.5 opacity-60" aria-hidden="true" />
-				<span>{{ isOpen ? 'Open now' : `Last used ${relative(lastUsed(session))}` }}</span>
+				<span>{{
+					isOpen
+						? pushed
+							? 'Open there'
+							: 'Open now'
+						: `Last used ${relative(lastUsed(session))}`
+				}}</span>
 			</template>
 			<template #description>
 				{{ pluralize(session.tabCount, 'tab') }}
 				<span v-if="session.description" class="mt-1 block">{{ session.description }}</span>
 			</template>
 			<template #actions>
-				<template v-if="isOpen">
+				<template v-if="isOpen && local">
 					<SavedStatus />
 					<span
 						class="bg-papaya-900/10 text-papaya-900 rounded-full px-2.5 py-1 text-xs font-medium"
@@ -345,20 +350,33 @@ function confirmDelete() {
 					</span>
 				</template>
 				<template v-else>
-					<AppButton @click="afterSaving(() => openCopy(session!.id))">
+					<span
+						v-if="isOpen && pushed"
+						class="bg-papaya-900/10 text-papaya-900 rounded-full px-2.5 py-1 text-xs font-medium"
+					>
+						Open on {{ pushed.name }}
+					</span>
+					<AppButton
+						v-if="view.openCopy"
+						@click="afterSaving(() => view.openCopy!(session!.id))"
+					>
 						<ArrowTopRightOnSquareIcon class="size-3.5" aria-hidden="true" />
 						Open a copy
 					</AppButton>
+					<AppButton v-if="view.copyHere" @click="view.copyHere(session.id)">
+						<DocumentDuplicateIcon class="size-3.5" aria-hidden="true" />
+						Copy to this browser
+					</AppButton>
 					<AppButton
-						v-if="session.status !== 'archived'"
+						v-if="local && session.status !== 'archived'"
 						intent="primary"
-						@click="afterSaving(() => switchTo(session!.id))"
+						@click="afterSaving(async () => local?.switchTo(session!.id))"
 					>
 						<ArrowsRightLeftIcon class="size-3.5" aria-hidden="true" />
 						Switch to
 					</AppButton>
 				</template>
-				<Menu as="div" class="relative">
+				<Menu v-if="local" as="div" class="relative">
 					<MenuButton :class="button({ square: true })" title="More">
 						<EllipsisHorizontalIcon class="size-4" aria-hidden="true" />
 						<span class="sr-only">More actions</span>
@@ -371,14 +389,14 @@ function confirmDelete() {
 							<AppMenuItem
 								v-if="session.status === 'archived'"
 								:icon="ArrowUturnLeftIcon"
-								@click="unarchive(session.id)"
+								@click="local.unarchive(session.id)"
 							>
 								Unarchive
 							</AppMenuItem>
 							<AppMenuItem
 								v-else
 								:icon="ArchiveBoxArrowDownIcon"
-								@click="archive(session.id)"
+								@click="local.archive(session.id)"
 							>
 								Archive
 							</AppMenuItem>
@@ -421,17 +439,29 @@ function confirmDelete() {
 						· {{ exact(selected.createdAt) }} ·
 						{{ pluralize(selected.tabCount, 'tab') }}
 					</span>
-					<AppButton size="xs" intent="primary" @click="confirmRestore">
+					<AppButton v-if="local" size="xs" intent="primary" @click="confirmRestore">
 						Restore
 					</AppButton>
-					<AppButton size="xs" @click="openCopy(session.id, selected.id)">
+					<AppButton
+						v-if="view.openCopy"
+						size="xs"
+						@click="view.openCopy(session.id, selected.id)"
+					>
 						Open a copy
+					</AppButton>
+					<AppButton
+						v-if="view.copyHere"
+						size="xs"
+						@click="view.copyHere(session.id, selected.id)"
+					>
+						Copy to this browser
 					</AppButton>
 					<AppButton size="xs" intent="ghost" @click="selectedId = null">
 						Back to now
 					</AppButton>
 				</div>
-				<template v-else-if="isOpen">
+				<PushedNotice v-else-if="pushed" :pushed="pushed" />
+				<template v-else-if="isOpen && local">
 					<UnlinkedBanner />
 					<p
 						v-if="!needsChoice"
@@ -622,6 +652,7 @@ function confirmDelete() {
 							</span>
 							<span class="dark:text-vercel-accents-5 block text-xs text-slate-500">
 								<template v-if="!isOpen">What it reopens to</template>
+								<template v-else-if="pushed">What was open, as pushed</template>
 								<template v-else-if="needsChoice">
 									Last saved {{ relative(session.updatedAt) || 'never' }}
 								</template>
@@ -674,7 +705,13 @@ function confirmDelete() {
 		</div>
 	</div>
 	<div v-else-if="openError" class="page-container py-8">
-		<LibraryError class="max-w-xl" />
+		<LibraryError v-if="local" class="max-w-xl" />
+		<p
+			v-else
+			class="max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+		>
+			{{ openError }}
+		</p>
 	</div>
 	<div v-else-if="ready" class="page-container py-8">
 		<div class="card">
@@ -684,7 +721,7 @@ function confirmDelete() {
 				description="It may have been deleted."
 			>
 				<template #actions>
-					<router-link :to="{ name: 'sessions' }" :class="button({ size: 'sm' })">
+					<router-link :to="view.indexRoute()" :class="button({ size: 'sm' })">
 						Back to sessions
 					</router-link>
 				</template>

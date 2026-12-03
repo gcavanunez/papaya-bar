@@ -11,7 +11,7 @@ const routes: RouteRecordRaw[] = [
 			},
 			{
 				path: 'sessions',
-				component: () => import('@/components/SimpleContainer.vue'),
+				component: () => import('@/components/SessionsContainer.vue'),
 				props: true,
 				children: [
 					{
