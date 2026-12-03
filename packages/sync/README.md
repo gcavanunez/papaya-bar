@@ -47,6 +47,7 @@ bin (Bun comes from mise), run by systemd. Caddy answers `papaya.nucliuz.com` fo
 ```sh
 git clone --branch <branch> git@github.com:gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
 cd ~/.local/share/papaya-sync/src/packages/sync && bun install --production --no-save && bun link
+cd ../.. && pnpm install --frozen-lockfile --filter extension && pnpm --filter extension build:web
 papaya-sync service remote tailnet
 papaya-sync service proxies 172.19.255.250
 papaya-sync service url https://papaya.nucliuz.com
@@ -55,8 +56,16 @@ papaya-sync users add you@example.com
 papaya-sync service install
 ```
 
-To update: `git pull`, `bun install --production --no-save`, then
-`systemctl --user restart papaya-sync`. Logs: `journalctl --user -u papaya-sync`; each code sent
+To update, in the checkout:
+
+```sh
+git pull --ff-only
+(cd packages/sync && bun install --production --no-save)
+pnpm install --frozen-lockfile --filter extension && pnpm --filter extension build:web
+systemctl --user restart papaya-sync
+```
+
+Logs: `journalctl --user -u papaya-sync`; each code sent
 leaves a line with Resend's id for it, never the code.
 
 ## The dashboard
@@ -76,8 +85,7 @@ lasting 30 days from its last use and stored only as a hash. Anything but a read
 the dashboard's own pages, and the cookie can't push. The one change it can make is who's signed
 in: you there, or one of your browsers.
 
-On hl-mango, after `git pull`: `pnpm install` and `pnpm --filter extension build:web` in the
-checkout (no restart needed for a new build of the app; a new papaya-sync still needs one).
+A new build of the app needs no restart (its files are read when asked); a new papaya-sync does.
 
 ## Signing in
 

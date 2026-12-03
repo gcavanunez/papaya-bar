@@ -3,6 +3,10 @@ packages:
 
 # @crxjs/vite-plugin imports vite without declaring it, and only found one because another
 # app's dependencies happened to hoist it. Declared here, it gets the extension's own vite.
+# pnpm 11 and later fail an install that skips dependencies' build scripts. None are needed
+# (esbuild and Tailwind's oxide come as prebuilt packages per platform), so skipping is fine.
+strictDepBuilds: false
+
 packageExtensions:
     '@crxjs/vite-plugin':
         peerDependencies:
