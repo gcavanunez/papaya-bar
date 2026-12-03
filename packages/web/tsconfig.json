@@ -1,0 +1,5 @@
+{
+	"//": "The extension's settings, so `@` is its source (see vite.config.ts); this app's files, and the extension's global types",
+	"extends": "../extension/tsconfig.json",
+	"include": ["src/**/*.ts", "src/**/*.vue", "../extension/src/*.d.ts"]
+}

@@ -16,7 +16,7 @@ import { tabs } from './support'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'papaya-web-test-'))
 const outbox = path.join(dir, 'outbox.jsonl')
-const build = path.join(dir, 'dist-web')
+const build = path.join(dir, 'dist')
 let url = ''
 let fiber: Fiber.Fiber<unknown, unknown>
 let token = ''
@@ -85,7 +85,7 @@ function visitor(headers: Record<string, string> = {}) {
 beforeAll(async () => {
 	mkdirSync(path.join(build, 'assets'), { recursive: true })
 	writeFileSync(
-		path.join(build, 'web.html'),
+		path.join(build, 'index.html'),
 		'<!doctype html><div id="app"></div><script type="module" src="/assets/web-abc.js"></script>',
 	)
 	writeFileSync(path.join(build, 'assets', 'web-abc.js'), 'console.log("the app")')
@@ -190,7 +190,7 @@ describe('the app', () => {
 	test("without a build, the dashboard says it isn't built", async () => {
 		const page = await makeWeb({})(new Request('http://papaya.test/browsers/b-mac'))
 		expect(page.status).toBe(503)
-		expect(await page.text()).toContain('pnpm --filter extension build:web')
+		expect(await page.text()).toContain('pnpm run build:web')
 	})
 })
 

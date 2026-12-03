@@ -1,6 +1,6 @@
 /**
- * The dashboard app's files: the extension's Sessions pages built for the web
- * (packages/extension, `build:web`). At home they're a folder; on Cloudflare they'd be the
+ * The dashboard app's files: packages/web's build (`pnpm run build:web`), the extension's
+ * Sessions pages for the web. At home they're a folder; on Cloudflare they'd be the
  * Worker's static assets. Without them the dashboard says it isn't built, and how to build it.
  */
 export interface WebFile {
@@ -32,4 +32,4 @@ export const typeOf = (path: string) =>
 	TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream'
 
 /** The app's page in the build */
-export const PAGE = 'web.html'
+export const PAGE = 'index.html'

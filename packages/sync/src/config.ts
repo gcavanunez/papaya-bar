@@ -6,8 +6,8 @@ import type { Files } from './paths'
 
 export const DEFAULT_PORT = 28018
 
-/** The dashboard app as built in this checkout: packages/extension/dist-web */
-export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../extension/dist-web', import.meta.url))
+/** The dashboard app as built in this checkout (`pnpm run build:web`): packages/web/dist */
+export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
 /**
  * `~/.config/papaya-sync/service.json`: how the service listens, who it trusts and how it
@@ -25,7 +25,7 @@ export const ServiceConfig = Schema.Struct({
 	/** Who sign-in codes come from, on a domain verified in Resend */
 	emailFrom: Schema.optional(Schema.String),
 	resendApiKey: Schema.optional(Schema.String),
-	/** The dashboard app's build (packages/extension `build:web`); the checkout's dist-web otherwise */
+	/** The dashboard app's build (packages/web); the checkout's packages/web/dist otherwise */
 	webRoot: Schema.optional(Schema.String),
 })
 

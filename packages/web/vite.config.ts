@@ -1,6 +1,8 @@
 /**
- * The Sessions pages as a web app, for papaya-sync to serve at its own address: the same
- * views as the extension, over the pushes on the server. Built into dist-web.
+ * The dashboard: papaya-sync serves this build (dist) at its own address. Its pages are the
+ * extension's Sessions pages, read from the extension's source: `@` is that source, as the
+ * extension's own files import each other through it. That goes when the Sessions pages
+ * have a package of their own.
  */
 import { fileURLToPath, URL } from 'node:url'
 import { execSync } from 'node:child_process'
@@ -22,14 +24,7 @@ export default defineConfig({
 	plugins: [tailwindcss(), vue()],
 	resolve: {
 		alias: {
-			'@': fileURLToPath(new URL('./src', import.meta.url)),
-		},
-	},
-	build: {
-		outDir: 'dist-web',
-		emptyOutDir: true,
-		rollupOptions: {
-			input: fileURLToPath(new URL('./web.html', import.meta.url)),
+			'@': fileURLToPath(new URL('../extension/src', import.meta.url)),
 		},
 	},
 })

@@ -11,7 +11,6 @@ scratch
 node_modules
 dist
 dist-ssr
-dist-web
 *.local
 
 # Editor directories and files

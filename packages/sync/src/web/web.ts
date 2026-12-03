@@ -21,7 +21,7 @@ const NOT_BUILT = `<!doctype html><meta charset="utf-8"><title>Papaya sync</titl
 <body style="font:15px/1.5 system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#17191c">
 <h1 style="font-size:1.25rem">The dashboard isn't built</h1>
 <p>papaya-sync is running, and its API answers at <code>/api</code>. To see your browsers here, build the dashboard in the checkout:</p>
-<pre style="background:#f3f4f6;padding:.75rem;border-radius:.5rem">pnpm --filter extension build:web</pre>
+<pre style="background:#f3f4f6;padding:.75rem;border-radius:.5rem">pnpm run build:web</pre>
 <p>No restart needed.</p>`
 
 const text = (body: string, status: number, type = 'text/plain; charset=utf-8') =>

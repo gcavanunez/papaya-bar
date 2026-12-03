@@ -6,7 +6,7 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import 'focus-visible'
-import '../index.css'
+import './styles.css'
 import WebApp from './WebApp.vue'
 
 // Follow the system's light or dark setting

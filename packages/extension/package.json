@@ -6,7 +6,6 @@
 	"scripts": {
 		"dev": "vite",
 		"build": "vue-tsc --noEmit && vite build",
-		"build:web": "vue-tsc --noEmit && vite build --config vite.web.config.ts",
 		"preview": "vite preview",
 		"test": "vitest run"
 	},

@@ -47,7 +47,7 @@ bin (Bun comes from mise), run by systemd. Caddy answers `papaya.nucliuz.com` fo
 
 ```sh
 git clone --branch <branch> git@github.com:gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
-cd ~/.local/share/papaya-sync/src && pnpm install --frozen-lockfile && pnpm --filter extension build:web
+cd ~/.local/share/papaya-sync/src && pnpm install --frozen-lockfile && pnpm run build:web
 (cd packages/sync && bun link)
 papaya-sync service remote tailnet
 papaya-sync service proxies 172.19.255.250
@@ -64,7 +64,7 @@ papaya-sync service update        # or from the Mac: ssh hl-mango '~/.bun/bin/pa
 ```
 
 It refuses a checkout with changes of its own, pulls (fast-forward only) and lists what came in,
-runs `pnpm install --frozen-lockfile` and `pnpm --filter extension build:web`, restarts the unit
+runs `pnpm install --frozen-lockfile` and `pnpm run build:web`, restarts the unit
 and waits until the new process answers at the new commit. A step that fails says why; the
 service keeps running what it ran. With nothing new it says so and stops, unless what runs is
 behind or `--force`. To follow another branch, `git switch` it in the checkout first.
@@ -78,8 +78,8 @@ The service's own address (`https://papaya.nucliuz.com/`) is a read-only dashboa
 device on the tailnet: your phone, say. Sign in with an emailed code, then pick a browser: its
 sessions, their tabs and their History, on the extension's own Sessions pages.
 
-It's an app: the extension's pages built for the web. `pnpm --filter extension build:web` makes
-`packages/extension/dist-web`, which papaya-sync serves (from the checkout by default; `webRoot`
+It's an app, `packages/web`, made of the extension's own Sessions pages and `@papaya/ui`.
+`pnpm run build:web` makes `packages/web/dist`, which papaya-sync serves (from the checkout by default; `webRoot`
 in service.json says otherwise) at every address outside `/api`. The app signs in and reads
 pushes through the API, as the extension does, with the dashboard's cookie instead of a
 browser's token. Without a build, the address says so, and how to build it.

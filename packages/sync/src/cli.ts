@@ -15,6 +15,7 @@ import * as Paths from './paths'
 import * as Pushes from './pushes'
 import * as SqlBun from './sql-bun'
 import { checkoutRoot, currentCommit, git, run, tail } from './update'
+import { PAGE } from './web/assets'
 import { folderAssets } from './web/assets-fs'
 import { VERSION } from './version'
 
@@ -269,10 +270,10 @@ const status = Command.make('status', {}, () =>
 				`listens on ${config.hostname}:${config.port}  ·  ${config.remote === 'tailnet' ? 'this machine and the tailnet' : 'this machine only'}${config.trustedProxies.length ? `  ·  trusts ${config.trustedProxies.join(', ')}` : ''}`,
 			),
 		)
-		const built = existsSync(path.join(config.webRoot, 'web.html'))
+		const built = existsSync(path.join(config.webRoot, PAGE))
 		yield* print(
 			dim(
-				`dashboard: ${built ? `the app, from ${config.webRoot}` : `not built (nothing in ${config.webRoot}; pnpm --filter extension build:web)`}`,
+				`dashboard: ${built ? `the app, from ${config.webRoot}` : `not built (nothing in ${config.webRoot}; pnpm run build:web)`}`,
 			),
 		)
 		yield* print(
@@ -403,8 +404,8 @@ const update = Command.make(
 
 			yield* print(dim('installing (pnpm install)'))
 			yield* step('Installing', 'pnpm', ['install', '--frozen-lockfile'])
-			yield* print(dim('building the dashboard (pnpm --filter extension build:web)'))
-			yield* step('Building the dashboard', 'pnpm', ['--filter', 'extension', 'build:web'])
+			yield* print(dim('building the dashboard (pnpm run build:web)'))
+			yield* step('Building the dashboard', 'pnpm', ['run', 'build:web'])
 
 			if (!systemdActive())
 				return yield* print(

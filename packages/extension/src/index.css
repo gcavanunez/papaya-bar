@@ -3,5 +3,4 @@
 
 /* The extension's own pages */
 @source '../index.html';
-@source '../web.html';
 @source '.';
