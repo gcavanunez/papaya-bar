@@ -1,6 +1,6 @@
 [Unit]
 Description=Papaya sync: where each of your browsers pushes its library
-Documentation=https://github.com/gcavanunez/papaya-bar/tree/main/apps/sync
+Documentation=https://github.com/gcavanunez/papaya-bar/tree/main/packages/sync
 After=network-online.target
 Wants=network-online.target
 

@@ -304,7 +304,7 @@ const install = Command.make('install', {}, () =>
 		if (!existsSync(linked()))
 			return yield* Effect.fail(
 				new Error(
-					`papaya-sync isn't at ${linked()}; from the checkout: cd apps/sync && bun link`,
+					`papaya-sync isn't at ${linked()}; from the checkout: cd packages/sync && bun link`,
 				),
 			)
 		const source = fileURLToPath(new URL('../systemd/papaya-sync.service', import.meta.url))

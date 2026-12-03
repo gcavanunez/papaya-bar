@@ -11,7 +11,7 @@ on Cloudflare from the same code.
 
 ```sh
 pnpm install
-cd apps/sync
+cd packages/sync
 PAPAYA_SYNC_EMAIL_OUTBOX=/tmp/papaya-outbox.jsonl bun bin/papaya-sync serve   # codes land in the outbox
 bun bin/papaya-sync users add you@example.com
 bun test                                                                      # 29 tests
@@ -46,7 +46,7 @@ bin (Bun comes from mise), run by systemd. Caddy answers `papaya.nucliuz.com` fo
 
 ```sh
 git clone --branch <branch> git@github.com:gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
-cd ~/.local/share/papaya-sync/src/apps/sync && bun install --production --no-save && bun link
+cd ~/.local/share/papaya-sync/src/packages/sync && bun install --production --no-save && bun link
 papaya-sync service remote tailnet
 papaya-sync service proxies 172.19.255.250
 papaya-sync service url https://papaya.nucliuz.com
@@ -66,7 +66,7 @@ device on the tailnet: your phone, say. Sign in with an emailed code, then pick 
 sessions, their tabs and their History, on the extension's own Sessions pages.
 
 Those pages are the extension's, built for the web: `pnpm --filter extension build:web` makes
-`apps/extension/dist-web`, which papaya-sync serves (from the checkout by default; `webRoot` in
+`packages/extension/dist-web`, which papaya-sync serves (from the checkout by default; `webRoot` in
 service.json says otherwise). The app reads pushes through the same API as the extension,
 signed in by the dashboard's cookie instead of a browser's token. Without a build, the dashboard
 is the simpler pages papaya-sync writes itself (`src/web/pages.ts`).

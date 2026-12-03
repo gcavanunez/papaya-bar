@@ -1,6 +1,6 @@
 /**
  * papaya-sync in memory, answering the requests Papaya makes as the real one does
- * (apps/sync/src/http.ts): enough to test pushing without a server. The real server's own
+ * (packages/sync/src/http.ts): enough to test pushing without a server. The real server's own
  * tests cover it; this follows its answers, not its storage.
  */
 import type { BrowserInfo, PushInfo, PushRequest } from '@/lib/sync/api'

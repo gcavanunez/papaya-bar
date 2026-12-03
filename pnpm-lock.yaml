@@ -38,7 +38,7 @@ importers:
         specifier: ^8.23.0
         version: 8.37.0(eslint@9.31.0(jiti@2.4.2))(typescript@5.8.3)
 
-  apps/extension:
+  packages/extension:
     dependencies:
       '@floating-ui/vue':
         specifier: ^1.1.7
@@ -153,7 +153,7 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(typescript@5.8.3)
 
-  apps/sync:
+  packages/sync:
     dependencies:
       '@effect/platform-bun':
         specifier: 4.1.7

@@ -1,5 +1,5 @@
 /**
- * papaya-sync's API (apps/sync), as Papaya calls it: from a page to sign in and list your
+ * papaya-sync's API (packages/sync), as Papaya calls it: from a page to sign in and list your
  * browsers, and from the background worker to push. Requests carry the browser's own token
  * (pb_…) once it has one.
  */

@@ -6,7 +6,7 @@ import type { Files } from './paths'
 
 export const DEFAULT_PORT = 28018
 
-/** The dashboard app as built in this checkout: apps/extension/dist-web */
+/** The dashboard app as built in this checkout: packages/extension/dist-web */
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../extension/dist-web', import.meta.url))
 
 /**
@@ -25,7 +25,7 @@ export const ServiceConfig = Schema.Struct({
 	/** Who sign-in codes come from, on a domain verified in Resend */
 	emailFrom: Schema.optional(Schema.String),
 	resendApiKey: Schema.optional(Schema.String),
-	/** The dashboard app's build (apps/extension `build:web`); the checkout's dist-web otherwise */
+	/** The dashboard app's build (packages/extension `build:web`); the checkout's dist-web otherwise */
 	webRoot: Schema.optional(Schema.String),
 })
 

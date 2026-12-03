@@ -1,5 +1,5 @@
 packages:
-    - 'apps/*'
+    - 'packages/*'
 
 # @crxjs/vite-plugin imports vite without declaring it, and only found one because another
 # app's dependencies happened to hoist it. Declared here, it gets the extension's own vite.
