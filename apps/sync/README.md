@@ -62,15 +62,22 @@ leaves a line with Resend's id for it, never the code.
 ## The dashboard
 
 The service's own address (`https://papaya.nucliuz.com/`) is a read-only dashboard, for any
-device on the tailnet: your phone, say. Sign in with an emailed code, then see each browser and
-its latest push, what it has open, its sessions and their tabs (by window and group, as links),
-each session's earlier versions, and every push it made. The one thing it changes is who is
-signed in: you there, or one of your browsers (Sign it out).
+device on the tailnet: your phone, say. Sign in with an emailed code, then pick a browser: its
+sessions, their tabs and their History, on the extension's own Sessions pages.
 
-Pages are written on the server (`src/web`), so they run on Cloudflare as they are. The session
-is a cookie (HttpOnly, SameSite=Lax; `__Host-` and Secure behind Caddy's HTTPS), lasting 30 days
-from its last use and stored only as a hash; form posts from other sites are refused. The one
-script shows times in your own time zone, and the page's CSP allows it by its hash alone.
+Those pages are the extension's, built for the web: `pnpm --filter extension build:web` makes
+`apps/extension/dist-web`, which papaya-sync serves (from the checkout by default; `webRoot` in
+service.json says otherwise). The app reads pushes through the same API as the extension,
+signed in by the dashboard's cookie instead of a browser's token. Without a build, the dashboard
+is the simpler pages papaya-sync writes itself (`src/web/pages.ts`).
+
+The session is a cookie (HttpOnly, SameSite=Lax; `__Host-` and Secure behind Caddy's HTTPS),
+lasting 30 days from its last use and stored only as a hash. Anything but a read must come from
+the dashboard's own pages, and the cookie can't push. The one change it can make is who's signed
+in: you there, or one of your browsers.
+
+On hl-mango, after `git pull`: `pnpm install` and `pnpm --filter extension build:web` in the
+checkout (no restart needed for a new build of the app; a new papaya-sync still needs one).
 
 ## Signing in
 

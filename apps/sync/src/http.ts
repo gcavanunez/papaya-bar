@@ -11,6 +11,8 @@ import {
 import { rateLimiter } from './limits'
 import * as Log from './log'
 import * as Pushes from './pushes'
+import type { WebAssets } from './web/assets'
+import { crossSite, originOf, readCookie } from './web/cookies'
 import { makeWeb } from './web/web'
 
 /**
@@ -129,6 +131,8 @@ interface Route {
 	readonly pattern: RegExp
 	/** Anyone may call it, without a token */
 	readonly open?: boolean
+	/** The dashboard may call it too, signed in by its cookie rather than a browser's token */
+	readonly web?: boolean
 	/** 201 instead of 200 */
 	readonly created?: boolean
 	readonly handler: Handler
@@ -158,7 +162,7 @@ const callerOf = (context: Context) =>
 		? Effect.succeed(context.caller)
 		: Effect.die(new Error('A route needing a token ran without one'))
 
-export function makeHandler() {
+export function makeHandler(options: { assets?: WebAssets | undefined } = {}) {
 	const limit = rateLimiter()
 	const throttle = (context: Context, kind: string, max: number, windowMs: number) =>
 		limit(`${kind}:${context.info.client ?? 'unknown'}`, max, windowMs)
@@ -214,10 +218,14 @@ export function makeHandler() {
 		{
 			method: 'GET',
 			pattern: /^\/api\/auth$/,
+			web: true,
 			handler: (context) =>
 				Effect.map(callerOf(context), (caller) => ({
 					user: { email: caller.email },
-					browser: { id: caller.browserId, name: caller.browserName },
+					// The dashboard is no browser
+					browser: caller.browserId
+						? { id: caller.browserId, name: caller.browserName }
+						: null,
 				})),
 		},
 		{
@@ -235,6 +243,7 @@ export function makeHandler() {
 		{
 			method: 'GET',
 			pattern: /^\/api\/browsers$/,
+			web: true,
 			handler: (context) =>
 				Effect.gen(function* () {
 					const caller = yield* callerOf(context)
@@ -246,6 +255,7 @@ export function makeHandler() {
 			// Sign another of your browsers out, at once
 			method: 'DELETE',
 			pattern: /^\/api\/browsers\/([^/]+)$/,
+			web: true,
 			handler: (context) =>
 				Effect.gen(function* () {
 					const caller = yield* callerOf(context)
@@ -257,6 +267,7 @@ export function makeHandler() {
 		{
 			method: 'GET',
 			pattern: /^\/api\/browsers\/([^/]+)\/pushes$/,
+			web: true,
 			handler: (context) =>
 				Effect.gen(function* () {
 					const caller = yield* callerOf(context)
@@ -272,6 +283,7 @@ export function makeHandler() {
 		{
 			method: 'GET',
 			pattern: /^\/api\/pushes\/([^/]+)$/,
+			web: true,
 			handler: (context) =>
 				Effect.gen(function* () {
 					const caller = yield* callerOf(context)
@@ -321,6 +333,7 @@ export function makeHandler() {
 			// Saved tabs by id, many at once (POST, since a list of ids is long)
 			method: 'POST',
 			pattern: /^\/api\/entries\/read$/,
+			web: true,
 			handler: (context) =>
 				Effect.gen(function* () {
 					const caller = yield* callerOf(context)
@@ -331,7 +344,7 @@ export function makeHandler() {
 		},
 	]
 
-	const web = makeWeb()
+	const web = makeWeb({ assets: options.assets })
 
 	/** Answer one request; never fails, every error becomes its response */
 	return (request: Request, info: RequestInfo): Effect.Effect<Response, never, Services> =>
@@ -373,6 +386,27 @@ export function makeHandler() {
 				)?.[1]
 				const accounts = yield* Accounts.Service
 				caller = token ? yield* accounts.authenticate(token) : undefined
+				// The dashboard: its cookie, for what it may call, and only from its own pages
+				const session =
+					!token && found.route.web ? readCookie(request, 'session') : undefined
+				if (session) {
+					if (crossSite(request, originOf(request, info.secure)))
+						return json(
+							{
+								error: 'Forbidden',
+								message: "Requests from another site can't change anything here",
+							},
+							403,
+						)
+					const user = yield* accounts.authenticateWeb(session)
+					if (user)
+						caller = {
+							userId: user.id,
+							email: user.email,
+							browserId: '',
+							browserName: '',
+						}
+				}
 				if (!caller)
 					return errorResponse(
 						new Unauthorized({

@@ -14,6 +14,7 @@ import { isTrustedProxy, parseRange } from './network'
 import * as Paths from './paths'
 import * as Pushes from './pushes'
 import * as SqlBun from './sql-bun'
+import { folderAssets } from './web/assets-fs'
 import { VERSION } from './version'
 
 /**
@@ -83,6 +84,7 @@ const serve = Command.make(
 				},
 				version: VERSION,
 				registration: input.service ? paths.registration : undefined,
+				assets: folderAssets(config.webRoot),
 			}).pipe(Effect.scoped)
 		}),
 ).pipe(Command.withDescription('Run papaya-sync in the foreground'))
@@ -249,6 +251,12 @@ const status = Command.make('status', {}, () =>
 		yield* print(
 			dim(
 				`listens on ${config.hostname}:${config.port}  ·  ${config.remote === 'tailnet' ? 'this machine and the tailnet' : 'this machine only'}${config.trustedProxies.length ? `  ·  trusts ${config.trustedProxies.join(', ')}` : ''}`,
+			),
+		)
+		const built = existsSync(path.join(config.webRoot, 'web.html'))
+		yield* print(
+			dim(
+				`dashboard: ${built ? `the app, from ${config.webRoot}` : `its own pages (no app built in ${config.webRoot}; pnpm --filter extension build:web)`}`,
 			),
 		)
 		yield* print(

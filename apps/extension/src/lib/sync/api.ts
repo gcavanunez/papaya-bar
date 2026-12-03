@@ -141,7 +141,7 @@ export function syncApi(server: string, token = '', fetchImpl: Fetch = fetch) {
 				browser: { id: string; name: string }
 			}>('POST', '/api/auth/verify', { pending, code, browser }),
 		me: () =>
-			call<{ user: { email: string }; browser: { id: string; name: string } }>(
+			call<{ user: { email: string }; browser: { id: string; name: string } | null }>(
 				'GET',
 				'/api/auth',
 			),

@@ -5,6 +5,7 @@ import * as Accounts from './accounts'
 import { writePrivateJson } from './config'
 import * as Email from './email'
 import { makeHandler } from './http'
+import type { WebAssets } from './web/assets'
 import * as Log from './log'
 import { allowedPeer, clientAddress, isTrustedProxy, parseRange, type Range } from './network'
 import * as Pushes from './pushes'
@@ -18,6 +19,8 @@ export interface Options {
 	readonly trustedProxies: ReadonlyArray<string>
 	readonly email: Email.Options
 	readonly version: string
+	/** The dashboard app's build; without it the dashboard is its server-written pages */
+	readonly assets?: WebAssets | undefined
 	/** As the service: write the registration file `papaya-sync service status` reads */
 	readonly registration?: string | undefined
 	/** Called once listening, with the address (tests use port 0 and read it here) */
@@ -68,7 +71,7 @@ export const run = (options: Options) =>
 		}
 		const policy = { remote: options.remote, proxies }
 		const services = yield* Layer.build(appLayer(options))
-		const handle = makeHandler()
+		const handle = makeHandler({ assets: options.assets })
 		const run = Effect.runPromiseWith(services)
 
 		const server = yield* Effect.acquireRelease(

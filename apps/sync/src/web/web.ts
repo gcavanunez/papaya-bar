@@ -14,6 +14,8 @@ import type { Index } from '../delta'
 import { rateLimiter } from '../limits'
 import * as Pushes from '../pushes'
 import type { BrowserInfo, PushInfo } from '../pushes'
+import type { WebAssets } from './assets'
+import { cookieName, crossSite, originOf, readCookies, type CookieKind as Kind } from './cookies'
 import { SCRIPT_HASH, layout, type Html } from './html'
 import {
 	browserPage,
@@ -37,21 +39,17 @@ export interface WebInfo {
 }
 
 type Services = Accounts.Service | Pushes.Service
-type Kind = 'session' | 'pending'
 
 const MINUTE = 60_000
 
-const cookieName = (kind: Kind, secure: boolean) =>
-	secure ? `__Host-papaya_${kind}` : `papaya_${kind}`
-
-function readCookies(header: string | null): Record<string, string> {
-	const cookies: Record<string, string> = {}
-	for (const part of (header ?? '').split(';')) {
-		const at = part.indexOf('=')
-		if (at > 0)
-			cookies[part.slice(0, at).trim()] = decodeURIComponent(part.slice(at + 1).trim())
-	}
-	return cookies
+/** The app (the extension's Sessions pages): its own scripts and styles, and the API */
+const APP_HEADERS = {
+	'content-type': 'text/html; charset=utf-8',
+	'cache-control': 'no-store',
+	'content-security-policy':
+		"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; font-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+	'referrer-policy': 'no-referrer',
+	'x-content-type-options': 'nosniff',
 }
 
 const HTML_HEADERS = {
@@ -62,23 +60,19 @@ const HTML_HEADERS = {
 	'x-content-type-options': 'nosniff',
 }
 
-/** A form post the browser says came from another site (or, without that, another origin) */
-function crossSite(request: Request, origin: string) {
-	if (request.method === 'GET' || request.method === 'HEAD') return false
-	const site = request.headers.get('sec-fetch-site')
-	if (site) return site !== 'same-origin' && site !== 'none'
-	const from = request.headers.get('origin')
-	return from !== null && from !== origin
-}
-
-export function makeWeb() {
+/**
+ * `assets`: the dashboard app's build. With it, signed in, the dashboard is the extension's
+ * own Sessions pages; without it, the pages below, written here.
+ */
+export function makeWeb(options: { assets?: WebAssets | undefined } = {}) {
 	const limit = rateLimiter()
+	const assets = options.assets
 
 	return (request: Request, info: WebInfo): Effect.Effect<Response, never, Services> =>
 		Effect.gen(function* () {
 			const url = new URL(request.url)
 			const host = request.headers.get('host') ?? url.host
-			const origin = `${info.secure ? 'https' : 'http'}://${host}`
+			const origin = originOf(request, info.secure)
 			const cookies = readCookies(request.headers.get('cookie'))
 			const cookie = (kind: Kind) =>
 				cookies[cookieName(kind, true)] ?? cookies[cookieName(kind, false)]
@@ -121,6 +115,31 @@ export function makeWeb() {
 
 			const path = url.pathname.replace(/\/+$/, '') || '/'
 			const method = request.method === 'HEAD' ? 'GET' : request.method
+
+			// ---------- The app, when there's a build of it ----------
+
+			if (assets && method === 'GET') {
+				if (path.startsWith('/assets/') || /^\/[^/]+\.[a-z0-9]+$/i.test(path)) {
+					const file = yield* Effect.promise(() => assets.file(path))
+					if (file)
+						return new Response(file.body, {
+							headers: {
+								'content-type': file.type,
+								'x-content-type-options': 'nosniff',
+								// Built files are named by their content, so they never change
+								'cache-control': path.startsWith('/assets/')
+									? 'public, max-age=31536000, immutable'
+									: 'public, max-age=3600',
+							},
+						})
+					if (path.startsWith('/assets/'))
+						return respond('Not found', 404, { 'content-type': 'text/plain' })
+				}
+				if (user && (path === '/' || path.startsWith('/browsers'))) {
+					const app = yield* Effect.promise(() => assets.page())
+					if (app) return new Response(app, { headers: APP_HEADERS })
+				}
+			}
 
 			// ---------- Signing in and out ----------
 

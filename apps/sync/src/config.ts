@@ -1,9 +1,13 @@
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Schema } from 'effect'
 import type { Files } from './paths'
 
 export const DEFAULT_PORT = 28018
+
+/** The dashboard app as built in this checkout: apps/extension/dist-web */
+export const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../extension/dist-web', import.meta.url))
 
 /**
  * `~/.config/papaya-sync/service.json`: how the service listens, who it trusts and how it
@@ -21,6 +25,8 @@ export const ServiceConfig = Schema.Struct({
 	/** Who sign-in codes come from, on a domain verified in Resend */
 	emailFrom: Schema.optional(Schema.String),
 	resendApiKey: Schema.optional(Schema.String),
+	/** The dashboard app's build (apps/extension `build:web`); the checkout's dist-web otherwise */
+	webRoot: Schema.optional(Schema.String),
 })
 
 export type ServiceConfig = typeof ServiceConfig.Type
@@ -33,6 +39,7 @@ export interface Resolved {
 	readonly publicUrl: string | undefined
 	readonly emailFrom: string | undefined
 	readonly resendApiKey: string | undefined
+	readonly webRoot: string
 }
 
 export function resolve(config: ServiceConfig): Resolved {
@@ -45,6 +52,7 @@ export function resolve(config: ServiceConfig): Resolved {
 		publicUrl: config.publicUrl,
 		emailFrom: config.emailFrom,
 		resendApiKey: config.resendApiKey,
+		webRoot: config.webRoot ?? DEFAULT_WEB_ROOT,
 	}
 }
 
