@@ -14,7 +14,7 @@ pnpm install
 cd packages/sync
 PAPAYA_SYNC_EMAIL_OUTBOX=/tmp/papaya-outbox.jsonl bun bin/papaya-sync serve   # codes land in the outbox
 bun bin/papaya-sync users add you@example.com
-bun test                                                                      # 29 tests
+bun test
 ```
 
 Data lives in `~/.local/share/papaya-sync/papaya-sync.db`, settings in
@@ -46,8 +46,8 @@ bin (Bun comes from mise), run by systemd. Caddy answers `papaya.nucliuz.com` fo
 
 ```sh
 git clone --branch <branch> git@github.com:gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
-cd ~/.local/share/papaya-sync/src/packages/sync && bun install --production --no-save && bun link
-cd ../.. && pnpm install --frozen-lockfile --filter extension && pnpm --filter extension build:web
+cd ~/.local/share/papaya-sync/src && pnpm install --frozen-lockfile && pnpm --filter extension build:web
+(cd packages/sync && bun link)
 papaya-sync service remote tailnet
 papaya-sync service proxies 172.19.255.250
 papaya-sync service url https://papaya.nucliuz.com
@@ -60,8 +60,7 @@ To update, in the checkout:
 
 ```sh
 git pull --ff-only
-(cd packages/sync && bun install --production --no-save)
-pnpm install --frozen-lockfile --filter extension && pnpm --filter extension build:web
+pnpm install --frozen-lockfile && pnpm --filter extension build:web
 systemctl --user restart papaya-sync
 ```
 
@@ -74,16 +73,16 @@ The service's own address (`https://papaya.nucliuz.com/`) is a read-only dashboa
 device on the tailnet: your phone, say. Sign in with an emailed code, then pick a browser: its
 sessions, their tabs and their History, on the extension's own Sessions pages.
 
-Those pages are the extension's, built for the web: `pnpm --filter extension build:web` makes
-`packages/extension/dist-web`, which papaya-sync serves (from the checkout by default; `webRoot` in
-service.json says otherwise). The app reads pushes through the same API as the extension,
-signed in by the dashboard's cookie instead of a browser's token. Without a build, the dashboard
-is the simpler pages papaya-sync writes itself (`src/web/pages.ts`).
+It's an app: the extension's pages built for the web. `pnpm --filter extension build:web` makes
+`packages/extension/dist-web`, which papaya-sync serves (from the checkout by default; `webRoot`
+in service.json says otherwise) at every address outside `/api`. The app signs in and reads
+pushes through the API, as the extension does, with the dashboard's cookie instead of a
+browser's token. Without a build, the address says so, and how to build it.
 
 The session is a cookie (HttpOnly, SameSite=Lax; `__Host-` and Secure behind Caddy's HTTPS),
-lasting 30 days from its last use and stored only as a hash. Anything but a read must come from
-the dashboard's own pages, and the cookie can't push. The one change it can make is who's signed
-in: you there, or one of your browsers.
+lasting 30 days from its last use and stored only as a hash. It reads, and signs browsers or
+itself out; it can't push. Anything riding on it that isn't a read must come from the
+dashboard's own pages.
 
 A new build of the app needs no restart (its files are read when asked); a new papaya-sync does.
 
@@ -98,18 +97,32 @@ returned once and stored only as its SHA-256; every other request carries it as
 
 ## The API
 
-JSON in and out. Errors are `{ error, message, … }` with a status: 400 `InvalidInput` or
-`CodeRejected` (with `final`), 401 `Unauthorized`, 403 off the network, 404 `NotFound`, 409
-`StalePush` (with `head`) or `MissingEntries` (with `missing`), 413 `TooLarge` (bodies over 8 MB),
-429 `TooManyRequests`, 502 `EmailError`. Any origin may call it (CORS `*`): nothing is a cookie.
+The contract is `packages/protocol` (Effect's `HttpApi`): every endpoint with the schema of what
+it takes and answers, and its errors. The server implements it (`src/handlers.ts`,
+`src/auth-handlers.ts`), and the extension and the dashboard call it through the client made from
+it, so none of them can drift. papaya-sync shows it at `/api/docs`, and as OpenAPI at
+`/api/openapi.json`.
+
+JSON in and out. Errors are `{ _tag, message, … }` with a status: 400 `InvalidInput` (anything
+that doesn't decode says why) or `CodeRejected` (with `final`), 401 `Unauthorized`, 403
+`Forbidden` (off the network, another site, or the dashboard asking to push), 404 `NotFound`,
+409 `StalePush` (with `head`) or `MissingEntries` (with `missing`), 413 `TooLarge` (bodies over
+8 MB), 429 `TooManyRequests`, 502 `EmailError`. Any origin may call it (CORS `*`).
+
+Who may call what is checked once, before routing (`src/http.ts`, `src/access.ts`): anyone may
+ask what this is and sign in or out; a browser's token may do everything else; the dashboard's
+cookie may do everything but push.
 
 | Request                                       | Body → answer                                                                                    |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `GET /api/info`                               | → `{ service, version }`                                                                         |
 | `POST /api/auth/code`                         | `{ email, browser: { name } }` → `{ pending, expires }`                                          |
 | `POST /api/auth/verify`                       | `{ pending, code, browser: { id, name } }` → `{ token, user, browser }`                          |
-| `GET /api/auth`                               | → `{ user, browser }`                                                                            |
+| `GET /api/auth`                               | → `{ user, browser }` (`browser` is null for the dashboard)                                      |
 | `DELETE /api/auth`                            | Sign this browser out                                                                            |
+| `POST /api/web/code`                          | `{ email }` → `{ expires }`, and the cookie that redeems the code (the dashboard)                |
+| `POST /api/web/verify`                        | `{ code }` → `{ user }`, and the session cookie                                                  |
+| `POST /api/web/sign-out`                      | Sign the dashboard out                                                                           |
 | `GET /api/browsers`                           | → this account's browsers, this one first, each with its latest push (`head`)                    |
 | `DELETE /api/browsers/:id`                    | Sign another browser out                                                                         |
 | `GET /api/browsers/:id/pushes?before=&limit=` | → its pushes, newest first                                                                       |

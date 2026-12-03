@@ -1,57 +1,27 @@
 /**
- * papaya-sync's API (packages/sync), as Papaya calls it: from a page to sign in and list your
- * browsers, and from the background worker to push. Requests carry the browser's own token
- * (pb_…) once it has one.
+ * papaya-sync's API as Papaya calls it: from a page to sign in and list your browsers, from
+ * the background worker to push, and from the dashboard. Each method is one call on the
+ * client made from the contract (`@papaya/protocol`), so paths, inputs and answers all come
+ * from there, and answers are checked as they arrive. Requests carry the browser's own token
+ * (pb_…) once it has one; the dashboard's carry its cookie instead.
  */
+import type { ApiError } from '@papaya/protocol/errors'
+import * as Client from '@papaya/protocol/client'
+import type { BrowserInfo, PushInfo, PushInput } from '@papaya/protocol/schema'
+import { Cause, Effect, Exit, Schema } from 'effect'
+import { FetchHttpClient } from 'effect/http'
+
+export type { BrowserInfo, PushInfo }
+export type PushRequest = PushInput
 
 /** Where papaya-sync runs at home, for your tailnet */
 export const DEFAULT_SERVER = 'https://papaya.nucliuz.com'
 
-export interface PushInfo {
-	id: string
-	browserId: string
-	seq: number
-	parent: string | null
-	/** When the server took it */
-	at: string
-	/** The browser's name when it pushed */
-	name: string
-	epoch: string
-	revision: number
-	schemaVersion: number
-	openSessionId: string
-	sessions: number
-	tabs: number
-	bytes: number
-}
-
-export interface BrowserInfo {
-	id: string
-	name: string
-	/** The browser asking */
-	current: boolean
-	signedIn: string
-	lastSeen: string
-	/** When it was signed out; it pushes no more until it signs in again */
-	signedOut: string | null
-	head: PushInfo | null
-}
-
-export interface PushRequest {
-	parent: string | null
-	name: string
-	epoch: string
-	revision: number
-	schemaVersion: number
-	openSessionId: string
-	entries: string[]
-	index: { tables: Record<string, unknown>; values: Record<string, unknown> }
-}
-
 /**
  * What papaya-sync answered instead, or `Offline` when it couldn't be reached. `tag` is the
- * server's error (StalePush, MissingEntries, Unauthorized, CodeRejected…); the message is
- * written for the person.
+ * server's error (StalePush, MissingEntries, Unauthorized, CodeRejected…), `body` its own
+ * fields (a StalePush's `head`, a CodeRejected's `final`); the message is written for the
+ * person.
  */
 export class SyncApiError extends Error {
 	constructor(
@@ -87,6 +57,61 @@ export function normalizeServer(input: string): string {
 
 export type Fetch = typeof fetch
 
+/** The API's errors, by tag, with their status */
+const STATUS: Record<ApiError['_tag'], number> = {
+	InvalidInput: 400,
+	CodeRejected: 400,
+	Unauthorized: 401,
+	Forbidden: 403,
+	NotFound: 404,
+	StalePush: 409,
+	MissingEntries: 409,
+	TooLarge: 413,
+	TooManyRequests: 429,
+	EmailError: 502,
+}
+
+const isApiError = (error: unknown): error is ApiError =>
+	typeof error === 'object' && error !== null && (error as { _tag?: string })._tag! in STATUS
+
+/** Why a call failed, as a SyncApiError the pages can show */
+function failure(error: unknown, host: string): SyncApiError {
+	if (isApiError(error)) {
+		const fields = Object.fromEntries(
+			Object.entries(error).filter(
+				([key]) => !['_tag', 'name', 'stack', 'cause'].includes(key),
+			),
+		)
+		return new SyncApiError(STATUS[error._tag], error._tag, error.message, fields)
+	}
+	const tagged = error as {
+		_tag?: string
+		reason?: { _tag?: string }
+		response?: { status: number }
+	}
+	if (tagged?._tag === 'TimeoutError')
+		return new SyncApiError(0, 'Offline', `Couldn't reach ${host} in time`)
+	if (tagged?._tag === 'HttpClientError') {
+		const status = tagged.response?.status
+		if (!status) return new SyncApiError(0, 'Offline', `Couldn't reach ${host}`)
+		// Not one of papaya-sync's answers: a proxy's page, say
+		return new SyncApiError(
+			status,
+			`Http${status}`,
+			status === 403
+				? `${host} only answers devices on your tailnet`
+				: `${host} answered ${status}`,
+		)
+	}
+	if (Schema.isSchemaError(error))
+		return new SyncApiError(
+			0,
+			'Unexpected',
+			`${host} answered something this Papaya doesn't understand; is one of them out of date?`,
+		)
+	return new SyncApiError(0, 'Unexpected', error instanceof Error ? error.message : String(error))
+}
+
 export function syncApi(server: string, token = '', fetchImpl: Fetch = fetch) {
 	const host = (() => {
 		try {
@@ -95,78 +120,62 @@ export function syncApi(server: string, token = '', fetchImpl: Fetch = fetch) {
 			return server
 		}
 	})()
+	const api = Effect.runSync(Client.make({ url: server, token }))
 
-	async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-		let response: Response
-		try {
-			response = await fetchImpl(`${server}${path}`, {
-				method,
-				headers: {
-					...(body === undefined ? {} : { 'content-type': 'application/json' }),
-					...(token ? { authorization: `Bearer ${token}` } : {}),
-				},
-				...(body === undefined ? {} : { body: JSON.stringify(body) }),
-				signal: AbortSignal.timeout(60_000),
-			})
-		} catch (error) {
-			const reason = error instanceof Error && error.name === 'TimeoutError' ? ' in time' : ''
-			throw new SyncApiError(0, 'Offline', `Couldn't reach ${host}${reason}`)
-		}
-		const data = (await response.json().catch(() => null)) as Record<string, unknown> | null
-		if (!response.ok) {
-			const tag = typeof data?.error === 'string' ? data.error : `Http${response.status}`
-			const message =
-				typeof data?.message === 'string'
-					? data.message
-					: response.status === 403
-						? `${host} only answers devices on your tailnet`
-						: `${host} answered ${response.status}`
-			throw new SyncApiError(response.status, tag, message, data ?? {})
-		}
-		return data as T
+	/** One call: as a promise, given up after a minute, rejecting with a SyncApiError */
+	async function run<A, E>(effect: Effect.Effect<A, E>): Promise<A> {
+		const exit = await Effect.runPromiseExit(
+			effect.pipe(
+				Effect.timeout('60 seconds'),
+				Effect.provideService(FetchHttpClient.Fetch, fetchImpl),
+			),
+		)
+		if (Exit.isSuccess(exit)) return exit.value
+		throw failure(Cause.squash(exit.cause), host)
 	}
 
 	return {
 		server,
-		info: () => call<{ service: string; version: string }>('GET', '/api/info'),
+		info: () => run(api.server['server.info']()),
+
+		// ---------- A browser signing in, for its token ----------
 		requestCode: (email: string, browserName: string) =>
-			call<{ pending: string; expires: string }>('POST', '/api/auth/code', {
-				email,
-				browser: { name: browserName },
-			}),
+			run(api.auth['auth.code']({ payload: { email, browser: { name: browserName } } })),
 		verify: (pending: string, code: string, browser: { id: string; name: string }) =>
-			call<{
-				token: string
-				user: { email: string }
-				browser: { id: string; name: string }
-			}>('POST', '/api/auth/verify', { pending, code, browser }),
-		me: () =>
-			call<{ user: { email: string }; browser: { id: string; name: string } | null }>(
-				'GET',
-				'/api/auth',
-			),
-		signOut: () => call<{ signedOut: boolean }>('DELETE', '/api/auth'),
-		browsers: () => call<BrowserInfo[]>('GET', '/api/browsers'),
+			run(api.auth['auth.verify']({ payload: { pending, code, browser } })),
+		me: () => run(api.auth['auth.status']()),
+		signOut: () => run(api.auth['auth.signOut']()),
+
+		// ---------- The dashboard signing in, for its cookie ----------
+		webCode: (email: string) => run(api.web['web.code']({ payload: { email } })),
+		webVerify: (code: string) => run(api.web['web.verify']({ payload: { code } })),
+		webSignOut: () => run(api.web['web.signOut']()),
+
+		// ---------- Your browsers and their pushes ----------
+		browsers: () => run(api.browsers['browsers.list']()),
 		revoke: (browserId: string) =>
-			call<{ revoked: boolean }>('DELETE', `/api/browsers/${encodeURIComponent(browserId)}`),
+			run(api.browsers['browsers.revoke']({ params: { id: browserId } })),
 		history: (browserId: string) =>
-			call<PushInfo[]>('GET', `/api/browsers/${encodeURIComponent(browserId)}/pushes`),
-		read: (pushId: string) =>
-			call<{ push: PushInfo; index: PushRequest['index'] }>(
-				'GET',
-				`/api/pushes/${encodeURIComponent(pushId)}`,
-			),
-		missing: (ids: string[]) =>
-			call<{ missing: string[] }>('POST', '/api/entries/missing', { ids }),
+			run(api.browsers['browsers.pushes']({ params: { id: browserId }, query: {} })),
+		read: (pushId: string) => run(api.pushes['pushes.read']({ params: { id: pushId } })),
+		commit: (push: PushRequest) => run(api.pushes['pushes.commit']({ payload: push })),
+
+		// ---------- Saved tabs ----------
+		missing: (ids: ReadonlyArray<string>) =>
+			run(api.entries['entries.missing']({ payload: { ids } })),
 		upload: (entries: Record<string, unknown>) =>
-			call<{ stored: number; kept: number }>('POST', '/api/entries', { entries }),
-		readEntries: (ids: string[]) =>
-			call<{ entries: Record<string, unknown>; missing: string[] }>(
-				'POST',
-				'/api/entries/read',
-				{ ids },
+			run(
+				api.entries['entries.upload']({
+					payload: { entries: entries as Record<string, Schema.Json> },
+				}),
 			),
-		commit: (push: PushRequest) => call<PushInfo>('POST', '/api/pushes', push),
+		/** Saved tabs as stored: a session's or checkpoint's content, for the library to read */
+		readEntries: (
+			ids: ReadonlyArray<string>,
+		): Promise<{
+			readonly entries: Readonly<Record<string, unknown>>
+			readonly missing: ReadonlyArray<string>
+		}> => run(api.entries['entries.read']({ payload: { ids } })),
 	}
 }
 

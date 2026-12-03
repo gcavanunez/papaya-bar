@@ -1,0 +1,19 @@
+{
+	"name": "@papaya/protocol",
+	"description": "papaya-sync's HTTP API contract (Effect HttpApi), and the typed client made from it",
+	"private": true,
+	"type": "module",
+	"version": "0.1.0",
+	"exports": {
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"effect": "4.1.7"
+	},
+	"devDependencies": {
+		"typescript": "^5.8.3"
+	}
+}

@@ -52,6 +52,9 @@ importers:
       '@heroicons/vue':
         specifier: ^2.2.0
         version: 2.2.0(vue@3.5.17(typescript@5.8.3))
+      '@papaya/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       '@popperjs/core':
         specifier: ^2.11.8
         version: 2.11.8
@@ -85,6 +88,9 @@ importers:
       defu:
         specifier: ^6.1.4
         version: 6.1.4
+      effect:
+        specifier: 4.1.7
+        version: 4.1.7
       focus-visible:
         specifier: ^5.2.1
         version: 5.2.1
@@ -102,7 +108,7 @@ importers:
         version: 1.0.0-alpha.0(posthtml@0.16.6)
       tinybase:
         specifier: ^7.3.0
-        version: 7.3.0(partykit@0.0.115)(partysocket@1.1.10)(ws@8.23.1)
+        version: 7.3.0(effect@4.1.7)(partykit@0.0.115)(partysocket@1.1.10)(ws@8.23.1)
       v-calendar:
         specifier: 3.1.2
         version: 3.1.2(@popperjs/core@2.11.8)(vue@3.5.17(typescript@5.8.3))
@@ -153,11 +159,24 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(typescript@5.8.3)
 
+  packages/protocol:
+    dependencies:
+      effect:
+        specifier: 4.1.7
+        version: 4.1.7
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.8.3
+
   packages/sync:
     dependencies:
       '@effect/platform-bun':
         specifier: 4.1.7
         version: 4.1.7(effect@4.1.7)
+      '@papaya/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       effect:
         specifier: 4.1.7
         version: 4.1.7
@@ -4567,8 +4586,9 @@ snapshots:
       mkdirp: 3.0.1
       yallist: 5.0.0
 
-  tinybase@7.3.0(partykit@0.0.115)(partysocket@1.1.10)(ws@8.23.1):
+  tinybase@7.3.0(effect@4.1.7)(partykit@0.0.115)(partysocket@1.1.10)(ws@8.23.1):
     optionalDependencies:
+      effect: 4.1.7
       partykit: 0.0.115
       partysocket: 1.1.10
       ws: 8.23.1

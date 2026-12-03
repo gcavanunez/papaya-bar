@@ -1,198 +1,159 @@
 /**
- * The dashboard, over HTTP as a browser uses it: sign in with a code from the test outbox,
- * look at what a browser pushed, and sign out. A browser pushes first through the API, with a
- * session whose name and tabs try to break the page.
+ * The dashboard over HTTP, as a browser uses it: the app (a stand-in build) loads at any of
+ * its addresses, signs in through the API with a code from the test outbox, and reads what a
+ * browser pushed, signed in by its cookie. The cookie reads, signs browsers and itself out,
+ * and nothing else; nothing riding on it may come from another site.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Effect, Fiber } from 'effect'
 import * as Server from '../src/server'
+import { folderAssets } from '../src/web/assets-fs'
+import { makeWeb } from '../src/web/web'
 import { tabs } from './support'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'papaya-web-test-'))
 const outbox = path.join(dir, 'outbox.jsonl')
+const build = path.join(dir, 'dist-web')
 let url = ''
 let fiber: Fiber.Fiber<unknown, unknown>
 let token = ''
 const pushes: string[] = []
 
-async function codeFromOutbox(seen: number): Promise<string> {
-	for (let i = 0; i < 100; i++) {
-		const lines = (() => {
-			try {
-				return readFileSync(outbox, 'utf8').trim().split('\n')
-			} catch {
-				return []
-			}
-		})()
-		if (lines.length > seen)
-			return /^(\S+) is your/.exec(JSON.parse(lines.at(-1)!).subject)![1]!
-		await Bun.sleep(10)
-	}
-	throw new Error('No code in the outbox')
-}
-const sent = () => {
+const lines = (): string[] => {
 	try {
-		return readFileSync(outbox, 'utf8').trim().split('\n').length
+		return readFileSync(outbox, 'utf8').trim().split('\n')
 	} catch {
-		return 0
+		return []
 	}
+}
+/** The next email after the `seen` first ones */
+async function email(seen: number): Promise<{ code: string; text: string }> {
+	for (let i = 0; i < 100 && lines().length <= seen; i++) await Bun.sleep(10)
+	const message = JSON.parse(lines().at(-1)!) as { subject: string; text: string }
+	return { code: /^(\S+) is your/.exec(message.subject)![1]!, text: message.text }
 }
 
 async function api(method: string, route: string, body?: unknown) {
 	const response = await fetch(`${url}${route}`, {
 		method,
-		headers: {
-			'content-type': 'application/json',
-			...(token ? { authorization: `Bearer ${token}` } : {}),
-		},
+		headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	})
 	return { status: response.status, body: (await response.json()) as any }
 }
 
-const sessions = {
-	home: {
-		name: 'Home',
-		kind: 'home',
-		contentId: 'c-home',
-		tabCount: 2,
-		updatedAt: 1,
-		color: 'grey',
-	},
-	trip: {
-		name: '<script>alert(1)</script> Trip',
-		description: 'Lisbon & Porto',
-		contentId: 'c-trip-2',
-		tabCount: 3,
-		color: 'blue',
-		updatedAt: 2,
-		lastOpenedAt: 3,
-	},
-	old: { name: 'Old stuff', contentId: 'c-old', tabCount: 1, archivedAt: 5, updatedAt: 5 },
-}
-
-async function push(parent: string | null, index: object, entries: string[]) {
-	const { body } = await api('POST', '/api/pushes', {
-		parent,
-		name: 'Chrome on macOS',
-		epoch: 'e1',
-		revision: pushes.length + 1,
-		schemaVersion: 4,
-		openSessionId: 'trip',
-		entries,
-		index,
-	})
-	pushes.push(body.id)
-	return body.id as string
+/** A browser on the dashboard: keeps its cookies, and calls the API from the app's own pages */
+function visitor(headers: Record<string, string> = {}) {
+	const jar = new Map<string, string>()
+	return {
+		jar,
+		async call(
+			method: string,
+			route: string,
+			body?: unknown,
+			extra: Record<string, string> = {},
+		) {
+			const response = await fetch(`${url}${route}`, {
+				method,
+				headers: {
+					'sec-fetch-site': 'same-origin',
+					...headers,
+					cookie: [...jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; '),
+					...(body === undefined ? {} : { 'content-type': 'application/json' }),
+					...extra,
+				},
+				...(body === undefined ? {} : { body: JSON.stringify(body) }),
+			})
+			for (const cookie of response.headers.getSetCookie()) {
+				const pair = cookie.split(';')[0]!
+				const name = pair.slice(0, pair.indexOf('='))
+				if (/Max-Age=0/.test(cookie)) jar.delete(name)
+				else jar.set(name, decodeURIComponent(pair.slice(pair.indexOf('=') + 1)))
+			}
+			return {
+				status: response.status,
+				body: (await response.json().catch(() => null)) as any,
+				cookies: response.headers.getSetCookie(),
+			}
+		},
+	}
 }
 
 beforeAll(async () => {
+	mkdirSync(path.join(build, 'assets'), { recursive: true })
+	writeFileSync(
+		path.join(build, 'web.html'),
+		'<!doctype html><div id="app"></div><script type="module" src="/assets/web-abc.js"></script>',
+	)
+	writeFileSync(path.join(build, 'assets', 'web-abc.js'), 'console.log("the app")')
+	writeFileSync(path.join(dir, 'secret.txt'), 'not for the web')
+
 	const ready = Promise.withResolvers<string>()
-	const database = path.join(dir, 'papaya-sync.db')
 	fiber = Effect.runFork(
 		Server.run({
-			database,
+			database: path.join(dir, 'papaya-sync.db'),
 			hostname: '127.0.0.1',
 			port: 0,
 			remote: 'none',
+			// Standing in for Caddy, so a test can say the browser used HTTPS
 			trustedProxies: ['127.0.0.1'],
 			email: { outbox },
 			version: 'test',
+			assets: folderAssets(build),
 			onReady: ready.resolve,
 		}).pipe(Effect.scoped),
 	)
 	url = await ready.promise
-	// Someone on the list, signed in from a browser that pushes twice
-	const add = Bun.spawn(
-		[path.join(import.meta.dir, '..', 'bin', 'papaya-sync'), 'users', 'add', 'me@example.com'],
-		{
-			env: {
-				...process.env,
-				PAPAYA_SYNC_DATA_DIR: dir,
-				PAPAYA_SYNC_CONFIG_DIR: dir,
-				PAPAYA_SYNC_STATE_DIR: dir,
-			},
-		},
-	)
-	await add.exited
-	const seen = sent()
-	const { body } = await api('POST', '/api/auth/code', {
+	const env = {
+		...process.env,
+		PAPAYA_SYNC_DATA_DIR: dir,
+		PAPAYA_SYNC_CONFIG_DIR: dir,
+		PAPAYA_SYNC_STATE_DIR: dir,
+	}
+	const bin = path.join(import.meta.dir, '..', 'bin', 'papaya-sync')
+	await Bun.spawn([bin, 'users', 'add', 'me@example.com'], { env }).exited
+
+	// A browser signs in and pushes twice
+	const seen = lines().length
+	const asked = await api('POST', '/api/auth/code', {
 		email: 'me@example.com',
 		browser: { name: 'Chrome on macOS' },
 	})
-	const code = await codeFromOutbox(seen)
 	token = (
 		await api('POST', '/api/auth/verify', {
-			pending: body.pending,
-			code,
+			pending: asked.body.pending,
+			code: (await email(seen)).code,
 			browser: { id: 'b-mac', name: 'Chrome on macOS' },
 		})
 	).body.token
 	await api('POST', '/api/entries', {
 		entries: {
-			'c-home': tabs('https://news.example', 'https://mail.example'),
-			'c-trip-1': tabs('https://flights.example'),
-			'c-trip-2': {
-				tabs: [
-					{
-						url: 'https://flights.example',
-						title: 'Flights',
-						favIconUrl: 'https://flights.example/f.ico',
-						windowId: 1,
-						groupId: 7,
-						active: true,
-					},
-					{
-						url: 'https://hotel.example',
-						title: 'Hotel',
-						favIconUrl: 'http://insecure.example/i.ico',
-						windowId: 1,
-						groupId: 7,
-						active: false,
-					},
-					{
-						url: 'javascript:alert(2)',
-						title: 'Sneaky',
-						favIconUrl: '',
-						windowId: 2,
-						groupId: -1,
-						active: false,
-					},
-				],
-				groups: [
-					{ id: 7, title: 'Booking', color: 'green', collapsed: false, windowId: 1 },
-				],
-				windows: [{ id: 1 }, { id: 2 }],
-			},
-			'c-old': tabs('https://old.example'),
+			'c-home': tabs('https://news.example'),
+			'c-trip': tabs('https://flights.example'),
 		},
 	})
-	const first = await push(
-		null,
-		{ tables: { sessions: { home: sessions.home } }, values: { schemaVersion: 4 } },
-		['c-home'],
-	)
-	await push(
-		first,
+	for (const sessions of [
+		{ home: { name: 'Home', contentId: 'c-home', tabCount: 1 } },
 		{
-			tables: {
-				sessions,
-				checkpoints: {
-					'c-trip-1': {
-						sessionId: 'trip',
-						createdAt: 1_790_000_000_000,
-						reason: 'manual',
-						tabCount: 1,
-					},
-				},
-			},
-			values: { schemaVersion: 4 },
+			home: { name: 'Home', contentId: 'c-home', tabCount: 1 },
+			trip: { name: 'Trip', contentId: 'c-trip', tabCount: 1 },
 		},
-		['c-home', 'c-trip-2', 'c-old', 'c-trip-1'],
-	)
+	]) {
+		const { body } = await api('POST', '/api/pushes', {
+			parent: pushes.at(-1) ?? null,
+			name: 'Chrome on macOS',
+			epoch: 'e1',
+			revision: pushes.length + 1,
+			schemaVersion: 4,
+			openSessionId: 'trip',
+			entries: Object.values(sessions).map((s) => s.contentId),
+			index: { tables: { sessions }, values: { schemaVersion: 4 } },
+		})
+		pushes.push(body.id)
+	}
 })
 
 afterAll(async () => {
@@ -200,188 +161,132 @@ afterAll(async () => {
 	rmSync(dir, { recursive: true, force: true })
 })
 
-/** A browser on the dashboard: keeps its cookies, posts forms from this site */
-function visitor(headers: Record<string, string> = {}) {
-	const jar = new Map<string, string>()
-	return {
-		jar,
-		async go(
-			method: string,
-			route: string,
-			form?: Record<string, string>,
-			extra: Record<string, string> = {},
-		) {
-			const response = await fetch(`${url}${route}`, {
-				method,
-				redirect: 'manual',
-				headers: {
-					...headers,
-					cookie: [...jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; '),
-					...(form
-						? {
-								'content-type': 'application/x-www-form-urlencoded',
-								'sec-fetch-site': 'same-origin',
-							}
-						: {}),
-					...extra,
-				},
-				...(form ? { body: new URLSearchParams(form).toString() } : {}),
-			})
-			for (const cookie of response.headers.getSetCookie()) {
-				const [pair] = cookie.split(';')
-				const [name, value] = [
-					pair!.slice(0, pair!.indexOf('=')),
-					decodeURIComponent(pair!.slice(pair!.indexOf('=') + 1)),
-				]
-				if (/Max-Age=0/.test(cookie)) jar.delete(name)
-				else jar.set(name, value)
-			}
-			const body = await response.text()
-			return {
-				status: response.status,
-				headers: response.headers,
-				/** The page with each run of whitespace made one space, as a browser shows it */
-				text: body.replace(/\s+/g, ' '),
-				raw: body,
-				cookies: response.headers.getSetCookie(),
-			}
-		},
-	}
-}
-
-describe('the dashboard', () => {
-	const me = visitor()
-
-	test('signed out, it asks for an email, and sends a code', async () => {
-		const home = await me.go('GET', '/')
-		expect(home.status).toBe(200)
-		expect(home.headers.get('content-type')).toContain('text/html')
-		const csp = home.headers.get('content-security-policy')!
-		expect(csp).toContain("default-src 'none'")
-		expect(home.text).toContain('Email me a code')
-		// One script, the one that shows times in your time zone, allowed by its hash alone
-		const scripts = [...home.raw.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!)
-		expect(scripts).toHaveLength(1)
-		const hash = new Bun.CryptoHasher('sha256').update(scripts[0]!).digest('base64')
-		expect(csp).toContain(`script-src 'sha256-${hash}';`)
-
-		const seen = sent()
-		const asked = await me.go('POST', '/sign-in', { email: 'me@example.com' })
-		expect(asked.text).toContain('Check your email')
-		expect(asked.cookies[0]).toMatch(
-			/^papaya_pending=.+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=900$/,
-		)
-		await codeFromOutbox(seen)
-		const mail = JSON.parse(readFileSync(outbox, 'utf8').trim().split('\n').at(-1)!)
-		expect(mail.text).toContain(`Type it on ${new URL(url).host} within 15 minutes`)
-		// Reloading still asks for the code
-		expect((await me.go('GET', '/')).text).toContain('name="code"')
+describe('the app', () => {
+	test('loads for anyone, at every address of it, with a CSP of its own', async () => {
+		for (const route of ['/', '/browsers/b-mac', '/browsers/b-mac/sessions/trip']) {
+			const page = await fetch(`${url}${route}`)
+			expect(page.status).toBe(200)
+			expect(await page.text()).toContain('<div id="app">')
+			expect(page.headers.get('content-security-policy')).toContain("script-src 'self'")
+			expect(page.headers.get('cache-control')).toBe('no-store')
+		}
 	})
 
-	test('a wrong code is refused; the right one signs in', async () => {
-		const wrong = await me.go('POST', '/verify', { code: 'ZZZZZZ' })
-		expect(wrong.status).toBe(400)
-		expect(wrong.text).toContain('isn&#39;t right')
-		const seen = sent()
-		await me.go('POST', '/sign-in', { email: 'me@example.com' })
-		const code = await codeFromOutbox(seen)
-		const right = await me.go('POST', '/verify', { code: code.toLowerCase() })
-		expect(right.status).toBe(303)
-		expect(right.headers.get('location')).toBe('/')
-		expect(me.jar.has('papaya_session')).toBe(true)
-		expect(me.jar.has('papaya_pending')).toBe(false)
+	test('its files, kept for good since their names change with them; nothing outside the build', async () => {
+		const js = await fetch(`${url}/assets/web-abc.js`)
+		expect(js.headers.get('content-type')).toContain('text/javascript')
+		expect(js.headers.get('cache-control')).toContain('immutable')
+		expect(await js.text()).toContain('the app')
+		expect((await fetch(`${url}/assets/web-nope.js`)).status).toBe(404)
+		expect((await fetch(`${url}/favicon.ico`)).status).toBe(404)
+		for (const sneaky of [
+			'/assets/..%2F..%2Fsecret.txt',
+			'/assets/%2e%2e/%2e%2e/secret.txt',
+			'/..%2Fsecret.txt',
+		])
+			expect(await (await fetch(`${url}${sneaky}`)).text()).not.toContain('not for the web')
 	})
 
-	test('lists your browsers with their latest push and what each has open', async () => {
-		const home = await me.go('GET', '/')
-		expect(home.text).toContain('Chrome on macOS')
-		expect(home.text).toContain('3 sessions, 6 tabs')
-		expect(home.text).toContain('Open: &lt;script&gt;alert(1)&lt;/script&gt; Trip')
-		expect(home.text).toContain('me@example.com')
-		expect(home.text).not.toContain('<script>alert')
+	test("without a build, the dashboard says it isn't built", async () => {
+		const page = await makeWeb({})(new Request('http://papaya.test/browsers/b-mac'))
+		expect(page.status).toBe(503)
+		expect(await page.text()).toContain('pnpm --filter extension build:web')
 	})
+})
 
-	test("a browser's sessions: the open one, the rest, the archived", async () => {
-		const page = await me.go('GET', '/browsers/b-mac')
-		expect(page.status).toBe(200)
-		const open = page.text.indexOf('Open now')
-		const trip = page.text.indexOf('&lt;script&gt;alert(1)&lt;/script&gt; Trip')
-		const home = page.text.indexOf('>Home<')
-		expect(open).toBeGreaterThan(0)
-		expect(trip).toBeGreaterThan(open)
-		expect(home).toBeGreaterThan(trip)
-		expect(page.text).toContain('1 archived session')
-		expect(page.text).toContain('push #2')
-	})
+describe('the dashboard, through the API', () => {
+	const you = visitor()
 
-	test("a session's tabs, by window and group, and its earlier versions", async () => {
-		const page = await me.go('GET', '/browsers/b-mac/sessions/trip')
-		expect(page.text).toContain('Booking')
-		expect(page.text).toContain('href="https://flights.example"')
-		expect(page.text).toContain('src="https://flights.example/f.ico"')
-		// Not an https favicon, and not a web address to link
-		expect(page.text).not.toContain('insecure.example/i.ico')
-		expect(page.text).not.toContain('href="javascript:')
-		expect(page.text).toContain('Sneaky')
-		expect(page.text).toContain('Window 2')
-		expect(page.text).toContain('Lisbon &amp; Porto')
-		expect(page.text).toContain('Saved by hand')
+	test('signs in with an emailed code: a wrong one is refused, the right one sets the session', async () => {
+		expect((await you.call('GET', '/api/auth')).status).toBe(401)
+		const seen = lines().length
+		const asked = await you.call('POST', '/api/web/code', { email: 'me@example.com' })
+		expect(asked.status).toBe(200)
+		expect(asked.cookies[0]).toMatch(/^papaya_pending=.+; Path=\/; HttpOnly; SameSite=Lax/)
+		const { code, text } = await email(seen)
+		expect(text).toContain(`Type it on ${new URL(url).host}`)
 
-		const earlier = await me.go('GET', '/browsers/b-mac/sessions/trip?checkpoint=c-trip-1')
-		expect(earlier.text).toContain('An earlier version')
-		expect(earlier.text).toContain('1 tab')
-		expect(earlier.text).not.toContain('Booking')
-	})
-
-	test('every push, and any one as it was', async () => {
-		const list = await me.go('GET', '/browsers/b-mac/pushes')
-		expect(list.text).toContain('#2')
-		expect(list.text).toContain('#1')
-		const then = await me.go('GET', `/browsers/b-mac?push=${pushes[0]}`)
-		expect(then.text).toContain('As it was at')
-		expect(then.text).toContain('Home')
-		expect(then.text).not.toContain('Old stuff')
-		expect((await me.go('GET', '/browsers/b-mac?push=psh_nope')).status).toBe(404)
-	})
-
-	test('refuses form posts from another site', async () => {
-		const forged = await me.go(
-			'POST',
-			'/browsers/b-mac/sign-out',
-			{},
-			{ 'sec-fetch-site': 'cross-site' },
-		)
-		expect(forged.status).toBe(403)
-		const otherOrigin = await me.go('POST', '/sign-out', undefined, {
-			origin: 'https://evil.example',
+		const wrong = await you.call('POST', '/api/web/verify', {
+			code: code === 'ZZZZZZ' ? 'YYYYYY' : 'ZZZZZZ',
 		})
-		expect(otherOrigin.status).toBe(403)
-		expect((await api('GET', '/api/auth')).status).toBe(200)
+		expect(wrong.status).toBe(400)
+		expect(wrong.body).toMatchObject({ _tag: 'CodeRejected', final: false })
+
+		const right = await you.call('POST', '/api/web/verify', { code })
+		expect(right.body).toEqual({ user: { email: 'me@example.com' } })
+		expect([...you.jar.keys()]).toEqual(['papaya_session'])
+		expect((await you.call('GET', '/api/auth')).body).toEqual({
+			user: { email: 'me@example.com' },
+			browser: null,
+		})
+	})
+
+	test('reads what your browsers pushed', async () => {
+		const browsers = (await you.call('GET', '/api/browsers')).body
+		expect(browsers.map((b: any) => [b.id, b.current, b.head.id])).toEqual([
+			['b-mac', false, pushes[1]],
+		])
+		const history = (await you.call('GET', '/api/browsers/b-mac/pushes?limit=1')).body
+		expect(history.map((p: any) => p.id)).toEqual([pushes[1]])
+		const first = (await you.call('GET', `/api/pushes/${pushes[0]}`)).body
+		expect(Object.keys(first.index.tables.sessions)).toEqual(['home'])
+		const read = await you.call('POST', '/api/entries/read', { ids: ['c-trip', 'c-nope'] })
+		expect(read.body).toEqual({
+			entries: { 'c-trip': tabs('https://flights.example') },
+			missing: ['c-nope'],
+		})
+	})
+
+	test("can't push, or sign a browser out as that browser", async () => {
+		for (const [method, route, body] of [
+			['POST', '/api/entries', { entries: {} }],
+			['POST', '/api/entries/missing', { ids: [] }],
+			['POST', '/api/pushes', {}],
+			['DELETE', '/api/auth', undefined],
+		] as const) {
+			const refused = await you.call(method, route, body)
+			expect(refused.status).toBe(403)
+			expect(refused.body.message).toContain('the dashboard only looks')
+		}
+	})
+
+	test('refuses anything riding on its cookie that another site sends', async () => {
+		const forged = { 'sec-fetch-site': 'cross-site' }
+		expect((await you.call('DELETE', '/api/browsers/b-mac', undefined, forged)).status).toBe(
+			403,
+		)
+		expect((await you.call('POST', '/api/web/sign-out', undefined, forged)).status).toBe(403)
+		const asked = await visitor().call(
+			'POST',
+			'/api/web/code',
+			{ email: 'me@example.com' },
+			forged,
+		)
+		expect(asked).toMatchObject({ status: 403, body: { _tag: 'Forbidden' } })
+		// Reads are fine: a browser sends no cookie-bearing request another site can read back
+		expect((await you.call('GET', '/api/browsers', undefined, forged)).status).toBe(200)
 	})
 
 	test('behind HTTPS (said by the trusted proxy), cookies are __Host- and Secure', async () => {
-		const proxied = visitor({ 'x-forwarded-proto': 'https', 'x-forwarded-for': '127.0.0.1' })
-		const asked = await proxied.go('POST', '/sign-in', { email: 'me@example.com' })
+		const asked = await visitor({ 'x-forwarded-proto': 'https' }).call(
+			'POST',
+			'/api/web/code',
+			{
+				email: 'me@example.com',
+			},
+		)
 		expect(asked.cookies[0]).toMatch(/^__Host-papaya_pending=.+; Secure$/)
 	})
 
-	test('signs a browser out, and signs you out', async () => {
-		const signedOut = await me.go('POST', '/browsers/b-mac/sign-out', {})
-		expect(signedOut.status).toBe(303)
+	test('signs one of your browsers out, then itself', async () => {
+		expect((await you.call('DELETE', '/api/browsers/b-mac')).body).toEqual({ revoked: true })
 		expect((await api('GET', '/api/auth')).status).toBe(401)
-		expect((await me.go('GET', '/')).text).toContain('Signed out')
 
-		const out = await me.go('POST', '/sign-out', {})
-		expect(out.status).toBe(303)
-		expect(me.jar.has('papaya_session')).toBe(false)
-		const after = await me.go('GET', '/browsers/b-mac')
-		expect(after.status).toBe(303)
-		expect((await me.go('GET', '/')).text).toContain('Email me a code')
-	})
-
-	test('anything else is a page saying so', async () => {
-		const missing = await me.go('GET', '/nothing/here')
-		expect(missing.status).toBe(404)
-		expect(missing.text).toContain('Not found')
+		const session = you.jar.get('papaya_session')!
+		const out = await you.call('POST', '/api/web/sign-out')
+		expect(out.status).toBe(200)
+		expect(out.cookies[0]).toMatch(/^papaya_session=; .*Max-Age=0/)
+		you.jar.set('papaya_session', session)
+		expect((await you.call('GET', '/api/auth')).status).toBe(401)
 	})
 })

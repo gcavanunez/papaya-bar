@@ -139,7 +139,7 @@ export function useSync() {
 		})
 	}
 
-	const browsers = ref<BrowserInfo[] | null>(null)
+	const browsers = ref<ReadonlyArray<BrowserInfo> | null>(null)
 	const browsersError = ref('')
 	async function loadBrowsers() {
 		browsersError.value = ''

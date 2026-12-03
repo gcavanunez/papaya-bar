@@ -19,7 +19,7 @@ export interface Options {
 	readonly trustedProxies: ReadonlyArray<string>
 	readonly email: Email.Options
 	readonly version: string
-	/** The dashboard app's build; without it the dashboard is its server-written pages */
+	/** The dashboard app's build; without it the dashboard says it isn't built */
 	readonly assets?: WebAssets | undefined
 	/** As the service: write the registration file `papaya-sync service status` reads */
 	readonly registration?: string | undefined
@@ -33,7 +33,7 @@ export class CannotListen extends Schema.TaggedError<CannotListen>()('CannotList
 }) {}
 
 const forbidden = () =>
-	new Response(JSON.stringify({ error: 'Forbidden', message: 'Not allowed from this network' }), {
+	new Response(JSON.stringify({ _tag: 'Forbidden', message: 'Not allowed from this network' }), {
 		status: 403,
 		headers: { 'content-type': 'application/json; charset=utf-8' },
 	})
@@ -71,8 +71,12 @@ export const run = (options: Options) =>
 		}
 		const policy = { remote: options.remote, proxies }
 		const services = yield* Layer.build(appLayer(options))
-		const handle = makeHandler({ assets: options.assets })
-		const run = Effect.runPromiseWith(services)
+		const { handle } = yield* Effect.acquireRelease(
+			Effect.sync(() =>
+				makeHandler({ services, version: options.version, assets: options.assets }),
+			),
+			(handler) => Effect.promise(() => handler.dispose()),
+		)
 
 		const server = yield* Effect.acquireRelease(
 			Effect.try({
@@ -93,9 +97,7 @@ export const run = (options: Options) =>
 							const secure =
 								isTrustedProxy(peer, policy) &&
 								request.headers.get('x-forwarded-proto') === 'https'
-							return run(
-								handle(request, { client, secure, version: options.version }),
-							)
+							return handle(request, { client, secure })
 						},
 					}),
 				catch: (error) =>

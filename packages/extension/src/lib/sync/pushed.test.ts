@@ -82,8 +82,8 @@ function fakeServer() {
 					},
 				}
 			},
-			readEntries: async (ids: string[]) => {
-				asked.push(ids)
+			readEntries: async (ids: ReadonlyArray<string>) => {
+				asked.push([...ids])
 				return {
 					entries: Object.fromEntries(
 						ids.filter((id) => id in entries).map((id) => [id, entries[id]]),

@@ -6,7 +6,9 @@
  * The server doesn't read the rows: an index is tables of rows of cells, and a change
  * replaces whole rows. That keeps it working whatever the library's schema becomes.
  */
-export type Cell = unknown
+import type { Schema } from 'effect'
+
+export type Cell = Schema.Json
 export type Row = Record<string, Cell>
 export interface Index {
 	tables: Record<string, Record<string, Row>>
@@ -45,7 +47,7 @@ export function diff(previous: Index, next: Index): Change {
 	}
 	const values: Record<string, Cell | null> = {}
 	for (const id of Object.keys(next.values))
-		if (!same(previous.values[id], next.values[id])) values[id] = next.values[id]
+		if (!same(previous.values[id], next.values[id])) values[id] = next.values[id] ?? null
 	for (const id of Object.keys(previous.values)) if (!(id in next.values)) values[id] = null
 	return {
 		...(Object.keys(tables).length ? { tables } : {}),

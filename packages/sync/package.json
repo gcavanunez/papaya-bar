@@ -14,6 +14,7 @@
 	},
 	"dependencies": {
 		"@effect/platform-bun": "4.1.7",
+		"@papaya/protocol": "workspace:*",
 		"effect": "4.1.7"
 	},
 	"devDependencies": {

@@ -256,7 +256,7 @@ const status = Command.make('status', {}, () =>
 		const built = existsSync(path.join(config.webRoot, 'web.html'))
 		yield* print(
 			dim(
-				`dashboard: ${built ? `the app, from ${config.webRoot}` : `its own pages (no app built in ${config.webRoot}; pnpm --filter extension build:web)`}`,
+				`dashboard: ${built ? `the app, from ${config.webRoot}` : `not built (nothing in ${config.webRoot}; pnpm --filter extension build:web)`}`,
 			),
 		)
 		yield* print(

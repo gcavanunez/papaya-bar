@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { apply, diff, type Index } from '../src/delta'
+import { apply, diff, type Cell, type Index } from '../src/delta'
 
-const index = (sessions: Record<string, Record<string, unknown>>, values = {}): Index => ({
+const index = (sessions: Record<string, Record<string, Cell>>, values = {}): Index => ({
 	tables: { sessions },
 	values,
 })

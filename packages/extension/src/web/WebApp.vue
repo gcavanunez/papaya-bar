@@ -1,13 +1,31 @@
 <script setup lang="ts">
-/** The dashboard's frame: the extension's header, with who's signed in and Sign out */
+/**
+ * The dashboard's frame: the extension's header, with who's signed in and Sign out; the
+ * sign-in screen until someone is, at whatever address they came to.
+ */
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import AppToasts from '@/components/AppToasts.vue'
-import { api } from './api'
+import { checkSignedIn, errorText, signOut, user } from './api'
+import WebSignIn from './WebSignIn.vue'
 
-const email = ref('')
-onMounted(async () => {
-	email.value = (await api.me().catch(() => null))?.user.email ?? ''
-})
+const router = useRouter()
+const problem = ref('')
+
+onMounted(() =>
+	checkSignedIn().catch((error) => {
+		problem.value = errorText(error)
+	}),
+)
+
+async function leave() {
+	try {
+		await signOut()
+		await router.push('/')
+	} catch (error) {
+		problem.value = errorText(error)
+	}
+}
 </script>
 
 <template>
@@ -26,25 +44,30 @@ onMounted(async () => {
 					<span class="dark:text-vercel-accents-5 text-sm text-slate-500">sync</span>
 				</router-link>
 				<span class="flex-1" />
-				<span
-					v-if="email"
-					class="dark:text-vercel-accents-5 hidden text-sm text-slate-500 sm:block"
-				>
-					{{ email }}
-				</span>
-				<!-- papaya-sync ends the session; a form post from this page, so it's allowed -->
-				<form method="post" action="/sign-out">
+				<template v-if="user">
+					<span class="dark:text-vercel-accents-5 hidden text-sm text-slate-500 sm:block">
+						{{ user.email }}
+					</span>
 					<button
-						type="submit"
+						type="button"
 						class="dark:text-vercel-accents-5 text-sm text-slate-500 hover:text-slate-900 dark:hover:text-white"
+						@click="leave"
 					>
 						Sign out
 					</button>
-				</form>
+				</template>
 			</div>
 		</header>
 		<main class="flex flex-1 flex-col">
-			<router-view />
+			<div v-if="problem" class="page-container mt-6">
+				<p
+					class="max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+				>
+					{{ problem }}
+				</p>
+			</div>
+			<WebSignIn v-if="user === null" />
+			<router-view v-else-if="user" />
 		</main>
 	</div>
 </template>

@@ -3,7 +3,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { Context, Effect, Layer } from 'effect'
 import type { Caller } from './accounts'
 import { cleanName } from './accounts'
-import { apply, diff, type Change, type Index } from './delta'
+import { apply, diff, type Cell, type Change, type Index } from './delta'
 import { InvalidInput, MissingEntries, NotFound, StalePush } from './errors'
 import { Db, type Sql } from './sql'
 
@@ -193,7 +193,7 @@ export interface Interface {
 		userId: string,
 		ids: ReadonlyArray<unknown>,
 	) => Effect.Effect<
-		{ readonly entries: Record<string, unknown>; readonly missing: ReadonlyArray<string> },
+		{ readonly entries: Record<string, Cell>; readonly missing: ReadonlyArray<string> },
 		InvalidInput
 	>
 	/** Make this the caller's latest push. Refused if `parent` isn't its latest, or tabs are missing. */
@@ -278,8 +278,8 @@ export const make = (options: { readonly now?: () => number } = {}) =>
 						...chunk,
 					),
 				)
-				const entries: Record<string, unknown> = {}
-				for (const row of rows) entries[row.id] = unpack(row.data)
+				const entries: Record<string, Cell> = {}
+				for (const row of rows) entries[row.id] = unpack<Cell>(row.data)
 				return { entries, missing: ids.filter((id) => !(id in entries)) }
 			})
 

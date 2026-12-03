@@ -42,7 +42,7 @@ export interface Pushed {
 }
 
 /** Saved-tabs entries as stored, by id; one no longer stored is left out */
-async function readEntries(ids: string[]): Promise<Map<string, unknown>> {
+async function readEntries(ids: ReadonlyArray<string>): Promise<Map<string, unknown>> {
 	const keys = ids.map((id) => VERSION_KEY_PREFIX + id)
 	const found = new Map<string, unknown>()
 	for (let i = 0; i < keys.length; i += 500) {
@@ -79,7 +79,7 @@ async function upload(api: SyncApi, entries: Map<string, unknown>): Promise<void
 }
 
 /** Upload what the server is missing of these; false if some of them are no longer stored */
-async function uploadMissing(api: SyncApi, missing: string[]): Promise<boolean> {
+async function uploadMissing(api: SyncApi, missing: ReadonlyArray<string>): Promise<boolean> {
 	if (!missing.length) return true
 	const entries = await readEntries(missing)
 	if (entries.size < missing.length) return false

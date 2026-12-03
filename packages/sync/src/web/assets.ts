@@ -1,7 +1,7 @@
 /**
  * The dashboard app's files: the extension's Sessions pages built for the web
  * (packages/extension, `build:web`). At home they're a folder; on Cloudflare they'd be the
- * Worker's static assets. Without them the dashboard falls back to its server-written pages.
+ * Worker's static assets. Without them the dashboard says it isn't built, and how to build it.
  */
 export interface WebFile {
 	readonly body: Uint8Array | string

@@ -1,7 +1,8 @@
 /**
- * papaya-sync in memory, answering the requests Papaya makes as the real one does
- * (packages/sync/src/http.ts): enough to test pushing without a server. The real server's own
- * tests cover it; this follows its answers, not its storage.
+ * papaya-sync in memory, answering the requests Papaya makes as the real one does (the
+ * contract in packages/protocol): enough to test pushing without a server. The real server's
+ * own tests cover it; this follows its answers, not its storage. Papaya's client checks every
+ * answer against the contract, so these must match it.
  */
 import type { BrowserInfo, PushInfo, PushRequest } from '@/lib/sync/api'
 
@@ -31,20 +32,20 @@ export function fakeSyncServer() {
 			headers: { 'content-type': 'application/json' },
 		})
 	const error = (status: number, tag: string, message: string, extra = {}) =>
-		json({ error: tag, message, ...extra }, status)
+		json({ _tag: tag, message, ...extra }, status)
 
 	const fetchImpl = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
 		if (offline) throw new TypeError('Failed to fetch')
-		const url = new URL(String(input))
-		const method = init.method ?? 'GET'
+		const request = new Request(input, init)
+		const url = new URL(request.url)
+		const method = request.method
 		requests.push(`${method} ${url.pathname}`)
-		const token = /^Bearer (\S+)$/.exec(
-			(init.headers as Record<string, string> | undefined)?.authorization ?? '',
-		)?.[1]
+		const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
 		const browserId = token ? tokens.get(token) : undefined
 		const browser = browserId ? browsers.get(browserId) : undefined
 		if (!browser || browser.signedOut) return error(401, 'Unauthorized', 'Sign in first')
-		const body = init.body ? JSON.parse(String(init.body)) : undefined
+		const text = await request.text()
+		const body = text ? JSON.parse(text) : undefined
 
 		if (method === 'GET' && url.pathname === '/api/browsers') {
 			return json(

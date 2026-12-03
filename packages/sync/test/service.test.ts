@@ -166,7 +166,7 @@ describe('papaya-sync, as the extension will use it', () => {
 			browser: { id: 'b-mac', name: 'Chrome on macOS' },
 		})
 		expect(wrong.status).toBe(400)
-		expect(wrong.body).toMatchObject({ error: 'CodeRejected', final: false })
+		expect(wrong.body).toMatchObject({ _tag: 'CodeRejected', final: false })
 
 		const right = await call('POST', '/api/auth/verify', {
 			pending: asked.body.pending,
@@ -197,7 +197,7 @@ describe('papaya-sync, as the extension will use it', () => {
 		// Pushing from the first again, as a copied profile would, is refused
 		const stale = await pushLibrary(first, { trip: 'Trip' }, 3)
 		expect(stale.committed.status).toBe(409)
-		expect(stale.committed.body).toMatchObject({ error: 'StalePush', head: second })
+		expect(stale.committed.body).toMatchObject({ _tag: 'StalePush', head: second })
 	})
 
 	test('reads it all back', async () => {
@@ -248,10 +248,14 @@ describe('papaya-sync, as the extension will use it', () => {
 		expect(huge.status).toBe(413)
 		expect((await call('GET', '/api/nothing')).status).toBe(404)
 		expect((await call('PUT', '/api/pushes')).status).toBe(405)
+		const garbled = await call('POST', '/api/pushes', { parent: 7 })
+		expect(garbled.status).toBe(400)
+		expect(garbled.body).toMatchObject({ _tag: 'InvalidInput' })
+		expect(garbled.body.message).toMatch(/^Invalid payload: /)
 		const saved = token
 		token = ''
 		expect((await call('GET', '/api/browsers')).body).toMatchObject({
-			error: 'Unauthorized',
+			_tag: 'Unauthorized',
 			message: 'Sign in first',
 		})
 		token = saved
