@@ -14,6 +14,7 @@ import { isTrustedProxy, parseRange } from './network'
 import * as Paths from './paths'
 import * as Pushes from './pushes'
 import * as SqlBun from './sql-bun'
+import { checkoutRoot, currentCommit, git, run, tail } from './update'
 import { folderAssets } from './web/assets-fs'
 import { VERSION } from './version'
 
@@ -83,6 +84,7 @@ const serve = Command.make(
 					outbox: process.env.PAPAYA_SYNC_EMAIL_OUTBOX,
 				},
 				version: VERSION,
+				commit: currentCommit(),
 				registration: input.service ? paths.registration : undefined,
 				assets: folderAssets(config.webRoot),
 			}).pipe(Effect.scoped)
@@ -226,24 +228,38 @@ const applied = Effect.gen(function* () {
 	} else yield* print(dim('takes effect the next time papaya-sync serve starts'))
 })
 
+interface Registration {
+	readonly url: string
+	readonly pid: number
+	readonly version: string
+	readonly commit?: string
+}
+
+/** What the running service wrote about itself, if it runs as the service */
+const readRegistration = () =>
+	Effect.promise(async () => {
+		const raw = await readIfExists(files().registration)
+		return raw ? (JSON.parse(raw) as Registration) : undefined
+	})
+
+const answers = (registration: Registration | undefined) =>
+	registration
+		? Effect.promise(() =>
+				fetch(`${registration.url}/api/info`, { signal: AbortSignal.timeout(2000) })
+					.then((r) => r.ok)
+					.catch(() => false),
+			)
+		: Effect.succeed(false)
+
 const status = Command.make('status', {}, () =>
 	Effect.gen(function* () {
 		const paths = files()
 		const config = resolve(yield* Effect.promise(() => readConfig(paths)))
-		const raw = yield* Effect.promise(() => readIfExists(paths.registration))
-		const registration = raw
-			? (JSON.parse(raw) as { url: string; pid: number; version: string })
-			: undefined
-		const answer = registration
-			? yield* Effect.promise(() =>
-					fetch(`${registration.url}/api/info`, { signal: AbortSignal.timeout(2000) })
-						.then((r) => r.ok)
-						.catch(() => false),
-				)
-			: false
+		const registration = yield* readRegistration()
+		const answer = yield* answers(registration)
 		yield* print(
 			answer
-				? `running at ${registration!.url}  ${dim(`pid ${registration!.pid}  v${registration!.version}  ${systemdActive() ? `systemd ${UNIT}` : 'not under systemd'}`)}`
+				? `running at ${registration!.url}  ${dim(`pid ${registration!.pid}  v${registration!.version}${registration!.commit ? ` · ${registration!.commit}` : ''}  ${systemdActive() ? `systemd ${UNIT}` : 'not under systemd'}`)}`
 				: registration
 					? `not answering (pid ${registration.pid} registered); restart it`
 					: 'stopped',
@@ -333,6 +349,91 @@ const uninstall = Command.make('uninstall', {}, () =>
 		yield* print('papaya-sync no longer runs under systemd')
 	}),
 ).pipe(Command.withDescription('Stop running papaya-sync under systemd'))
+
+const update = Command.make(
+	'update',
+	{
+		force: Flag.Boolean('force').pipe(
+			Flag.withDefault(false),
+			Flag.withDescription('Install, build and restart even with nothing new to pull'),
+		),
+	},
+	(input) =>
+		Effect.gen(function* () {
+			const root = checkoutRoot()
+			const step = (what: string, command: string, args: string[]) => {
+				const ran = run(command, args, root)
+				return ran.ok
+					? Effect.void
+					: Effect.fail(
+							new Error(
+								`${what} failed; papaya-sync still runs what it ran before.\n${tail(ran.output)}`,
+							),
+						)
+			}
+			const before = currentCommit()
+			if (!before)
+				return yield* Effect.fail(
+					new Error(`papaya-sync isn't running from a git checkout (${root})`),
+				)
+			const changed = git('status', '--porcelain', '--untracked-files=no').output
+			if (changed)
+				return yield* Effect.fail(
+					new Error(
+						`The checkout has changes of its own; commit or drop them first:\n${changed}`,
+					),
+				)
+
+			const branch = git('rev-parse', '--abbrev-ref', 'HEAD').output
+			yield* print(dim(`pulling ${branch} into ${root}`))
+			yield* step('git pull', 'git', ['pull', '--ff-only', '--quiet'])
+			const after = currentCommit()!
+			const running = yield* readRegistration()
+			if (before === after) {
+				const current = running?.commit === after && (yield* answers(running))
+				if (current && !input.force)
+					return yield* print(`already up to date: papaya-sync runs ${after}`)
+				yield* print(`nothing new to pull (${after})`)
+			} else {
+				yield* print(`${before} → ${after}`)
+				const log = git('log', '--format=%h %s', `${before}..${after}`).output.split('\n')
+				for (const line of log.slice(0, 15)) yield* print(dim(`  ${line}`))
+				if (log.length > 15) yield* print(dim(`  …and ${log.length - 15} more`))
+			}
+
+			yield* print(dim('installing (pnpm install)'))
+			yield* step('Installing', 'pnpm', ['install', '--frozen-lockfile'])
+			yield* print(dim('building the dashboard (pnpm --filter extension build:web)'))
+			yield* step('Building the dashboard', 'pnpm', ['--filter', 'extension', 'build:web'])
+
+			if (!systemdActive())
+				return yield* print(
+					`updated to ${after}; the dashboard is live, and papaya-sync runs it once restarted (not under systemd here)`,
+				)
+			yield* Effect.try(() => systemctl('restart', UNIT))
+			// Up again: the new process wrote its registration, at this commit, and answers
+			for (let i = 0; i < 60; i++) {
+				yield* Effect.sleep('500 millis')
+				const now = yield* readRegistration()
+				if (
+					now &&
+					now.pid !== running?.pid &&
+					now.commit === after &&
+					(yield* answers(now))
+				)
+					return yield* print(`papaya-sync runs ${after}  ${dim(`pid ${now.pid}`)}`)
+			}
+			return yield* Effect.fail(
+				new Error(
+					`Restarted ${UNIT}, but it isn't answering at ${after}; see journalctl --user -u papaya-sync`,
+				),
+			)
+		}),
+).pipe(
+	Command.withDescription(
+		"Update to the latest of this checkout's branch: pull, install, build the dashboard, restart",
+	),
+)
 
 const set = (patch: Partial<ServiceConfig>) => Effect.promise(() => updateConfig(files(), patch))
 
@@ -455,7 +556,7 @@ const email = Command.make(
 
 const service = Command.make('service').pipe(
 	Command.withDescription('The background service on this machine'),
-	Command.withSubcommands([status, install, uninstall, remote, proxies, url, email]),
+	Command.withSubcommands([status, update, install, uninstall, remote, proxies, url, email]),
 )
 
 // ==================== root ====================

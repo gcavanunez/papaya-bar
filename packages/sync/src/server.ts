@@ -19,6 +19,8 @@ export interface Options {
 	readonly trustedProxies: ReadonlyArray<string>
 	readonly email: Email.Options
 	readonly version: string
+	/** The checkout's commit, for `service status` to show what runs */
+	readonly commit?: string | undefined
 	/** The dashboard app's build; without it the dashboard says it isn't built */
 	readonly assets?: WebAssets | undefined
 	/** As the service: write the registration file `papaya-sync service status` reads */
@@ -119,6 +121,7 @@ export const run = (options: Options) =>
 				writePrivateJson(file, {
 					id,
 					version: options.version,
+					commit: options.commit,
 					url,
 					pid: process.pid,
 					started: new Date().toISOString(),
