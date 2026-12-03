@@ -23,17 +23,18 @@ Data lives in `~/.local/share/papaya-sync/papaya-sync.db`, settings in
 
 ## The command line
 
-| Command                                           | What it does                                                                            |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `serve [--service] [--port] [--hostname]`         | Run the service in the foreground; `--service` writes the registration file             |
-| `users list \| add <email> \| remove <email>`     | The allowlist. Removing someone signs out their browsers and keeps their pushes         |
-| `browsers list \| revoke <id> [--user <email>]`   | Someone's browsers and their latest push; sign one out at once                          |
-| `service status`                                  | Running or not, where, and what it holds                                                |
-| `service install \| uninstall`                    | The systemd user unit (`systemd/papaya-sync.service`)                                   |
-| `service remote <none\|tailnet>`                  | This machine only, or your tailnet too                                                  |
-| `service proxies <range…> \| --clear`             | Which reverse proxies' X-Forwarded-For to believe (Caddy: `172.19.255.250`)             |
-| `service url <url>`                               | Where your browsers reach it                                                            |
-| `service email --from <sender> --key-from <file>` | Resend; the file holds the key, or JSON with `resendApiKey` |
+| Command                                           | What it does                                                                             |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `serve [--service] [--port] [--hostname]`         | Run the service in the foreground; `--service` writes the registration file              |
+| `users list \| add <email> \| remove <email>`     | The allowlist. Removing someone signs out their browsers and keeps their pushes          |
+| `browsers list \| revoke <id> [--user <email>]`   | Someone's browsers and their latest push; sign one out at once                           |
+| `service status`                                  | Running or not, where, at which commit, and what it holds                                |
+| `service update [--force]`                        | Pull this checkout's branch, install, build the dashboard, restart, wait till it answers |
+| `service install \| uninstall`                    | The systemd user unit (`systemd/papaya-sync.service`)                                    |
+| `service remote <none\|tailnet>`                  | This machine only, or your tailnet too                                                   |
+| `service proxies <range…> \| --clear`             | Which reverse proxies' X-Forwarded-For to believe (Caddy: `172.19.255.250`)              |
+| `service url <url>`                               | Where your browsers reach it                                                             |
+| `service email --from <sender> --key-from <file>` | Resend; the file holds the key, or JSON with `resendApiKey`  |
 
 The admin commands change the database directly (safe while the service runs), so there is no
 admin password and nothing to manage over the network.
@@ -56,13 +57,17 @@ papaya-sync users add you@example.com
 papaya-sync service install
 ```
 
-To update, in the checkout:
+To update, after a push to the branch it follows (`gc/sync-server` for now):
 
 ```sh
-git pull --ff-only
-pnpm install --frozen-lockfile && pnpm --filter extension build:web
-systemctl --user restart papaya-sync
+papaya-sync service update        # or from the Mac: ssh hl-mango '~/.bun/bin/papaya-sync service update'
 ```
+
+It refuses a checkout with changes of its own, pulls (fast-forward only) and lists what came in,
+runs `pnpm install --frozen-lockfile` and `pnpm --filter extension build:web`, restarts the unit
+and waits until the new process answers at the new commit. A step that fails says why; the
+service keeps running what it ran. With nothing new it says so and stops, unless what runs is
+behind or `--force`. To follow another branch, `git switch` it in the checkout first.
 
 Logs: `journalctl --user -u papaya-sync`; each code sent
 leaves a line with Resend's id for it, never the code.
