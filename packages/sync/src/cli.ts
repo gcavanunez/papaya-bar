@@ -525,7 +525,7 @@ const email = Command.make(
 		),
 		keyFrom: Flag.String('key-from').pipe(
 			Flag.withDescription(
-				"A file holding the Resend API key: the key alone, or JSON with a resendApiKey field; - for stdin",
+				'A file holding the Resend API key: the key alone, or JSON with a resendApiKey field; - for stdin',
 			),
 		),
 	},

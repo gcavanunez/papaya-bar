@@ -34,16 +34,16 @@ Data lives in `~/.local/share/papaya-sync/papaya-sync.db`, settings in
 | `service remote <none\|tailnet>`                  | This machine only, or your tailnet too                                                   |
 | `service proxies <range…> \| --clear`             | Which reverse proxies' X-Forwarded-For to believe (Caddy: `172.19.255.250`)              |
 | `service url <url>`                               | Where your browsers reach it                                                             |
-| `service email --from <sender> --key-from <file>` | Resend; the file holds the key, or JSON with `resendApiKey`  |
+| `service email --from <sender> --key-from <file>` | Resend; the file holds the key, or JSON with `resendApiKey`                              |
 
 The admin commands change the database directly (safe while the service runs), so there is no
 admin password and nothing to manage over the network.
 
 ## On hl-mango
 
-A checkout in `~/.local/share/papaya-sync/src`, linked into Bun's global
-bin (Bun comes from mise), run by systemd. Caddy answers `papaya.nucliuz.com` for the tailnet and
-403 for anyone else (`proxmox/caddy/Caddyfile`).
+A checkout in `~/.local/share/papaya-sync/src`, linked into Bun's global bin (Bun comes from
+mise), run by systemd. Caddy answers `papaya.nucliuz.com` for the tailnet and 403 for anyone else
+(`proxmox/caddy/Caddyfile`).
 
 ```sh
 git clone --branch <branch> git@github.com:gcavanunez/papaya-bar.git ~/.local/share/papaya-sync/src
