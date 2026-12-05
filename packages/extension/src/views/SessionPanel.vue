@@ -32,6 +32,7 @@ import SavedStatus from '@/components/SavedStatus.vue'
 import SearchInput from '@papaya/ui/forms/SearchInput.vue'
 import SmartGroupReview from '@/components/SmartGroupReview.vue'
 import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
+import { groupDot } from '@papaya/features/groupColors'
 
 const {
 	migrated,
@@ -139,20 +140,6 @@ async function refreshOpenTabCount() {
 	openTabCount.value = (await chrome.tabs.query({})).filter((t) => !isOwnPage(t)).length
 }
 
-// Tailwind classes for the chrome tab-group color palette.
-const COLOR_DOT: Record<string, string> = {
-	grey: 'bg-slate-400',
-	blue: 'bg-blue-500',
-	red: 'bg-red-500',
-	yellow: 'bg-yellow-500',
-	green: 'bg-green-500',
-	pink: 'bg-pink-500',
-	purple: 'bg-purple-500',
-	cyan: 'bg-cyan-500',
-	orange: 'bg-orange-500',
-}
-const dot = (color: string) => COLOR_DOT[color] ?? COLOR_DOT.grey
-
 const ago = (ts: number) => timeAgo(ts) || 'never'
 
 let statsTimer: ReturnType<typeof setTimeout> | undefined
@@ -209,7 +196,7 @@ onUnmounted(() => {
 					<span
 						v-else
 						class="size-2.5 shrink-0 rounded-full"
-						:class="dot(openSession!.color)"
+						:class="groupDot(openSession!.color)"
 					/>
 					<input
 						v-if="openSession && editingId === openSession.id"
@@ -350,7 +337,7 @@ onUnmounted(() => {
 							/>
 							<span
 								class="size-2.5 shrink-0 rounded-full"
-								:class="dot(group.color)"
+								:class="groupDot(group.color)"
 							/>
 							<span
 								class="min-w-0 flex-1 truncate text-sm"
@@ -441,7 +428,7 @@ onUnmounted(() => {
 							<span
 								v-else
 								class="size-2.5 shrink-0 rounded-full"
-								:class="dot(session.color)"
+								:class="groupDot(session.color)"
 							/>
 							<input
 								v-if="editingId === session.id"

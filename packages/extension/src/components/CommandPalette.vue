@@ -30,6 +30,7 @@ import { useChromeTabs } from '@/hooks/useChromeTabs'
 import { useCommandPalette } from '@/hooks/useCommandPalette'
 import { isPaletteShortcut, paletteShortcutLabel } from '@/lib/platform'
 import { focusGroup, listOpenGroups, type OpenGroup } from '@/lib/tabGroups'
+import { groupDot } from '@papaya/features/groupColors'
 
 interface GroupItem {
 	kind: 'group'
@@ -93,18 +94,6 @@ const { isOpen, close, toggle } = useCommandPalette()
 
 const query = ref('')
 
-const COLOR_DOT: Record<string, string> = {
-	grey: 'bg-slate-400',
-	blue: 'bg-blue-500',
-	red: 'bg-red-500',
-	yellow: 'bg-yellow-500',
-	green: 'bg-green-500',
-	pink: 'bg-pink-500',
-	purple: 'bg-purple-500',
-	cyan: 'bg-cyan-500',
-	orange: 'bg-orange-500',
-}
-const dot = (color: string) => COLOR_DOT[color] ?? COLOR_DOT.grey
 const optionClass = (active: boolean) => [
 	'flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2',
 	active ? 'dark:bg-vercel-accents-2 bg-slate-100' : '',
@@ -384,7 +373,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 											>
 												<span
 													class="size-2.5 rounded-full"
-													:class="dot(item.color)"
+													:class="groupDot(item.color)"
 												/>
 											</span>
 											<span
@@ -429,7 +418,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 												<span
 													v-else
 													class="size-2.5 rounded-full"
-													:class="dot(item.color)"
+													:class="groupDot(item.color)"
 												/>
 											</span>
 											<span

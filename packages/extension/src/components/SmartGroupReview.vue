@@ -16,6 +16,7 @@ import AppButton from '@papaya/ui/AppButton.vue'
 import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
 import AppMenuItems from '@papaya/ui/menu/AppMenuItems.vue'
 import TabFavicon from '@papaya/features/TabFavicon.vue'
+import { groupDot } from '@papaya/features/groupColors'
 
 const props = defineProps<{ smart: SmartGroup }>()
 
@@ -100,19 +101,6 @@ const groupingPercent = computed(() =>
 )
 /** opencode proposes groups one tool call at a time, so each shows as it lands */
 const viaTools = computed(() => runningEngine.value === 'opencode' && !!opencode.value?.folder)
-
-const COLOR_DOT: Record<string, string> = {
-	grey: 'bg-slate-400',
-	blue: 'bg-blue-500',
-	red: 'bg-red-500',
-	yellow: 'bg-yellow-500',
-	green: 'bg-green-500',
-	pink: 'bg-pink-500',
-	purple: 'bg-purple-500',
-	cyan: 'bg-cyan-500',
-	orange: 'bg-orange-500',
-}
-const dot = (color: string) => COLOR_DOT[color] ?? COLOR_DOT.grey
 </script>
 
 <template>
@@ -196,7 +184,7 @@ const dot = (color: string) => COLOR_DOT[color] ?? COLOR_DOT.grey
 						:title="`Color: ${group.color}. Click to change.`"
 						@click="cycleColor(group.key)"
 					>
-						<span class="size-2.5 rounded-full" :class="dot(group.color)" />
+						<span class="size-2.5 rounded-full" :class="groupDot(group.color)" />
 						<span class="sr-only">Change color</span>
 					</button>
 					<input
@@ -237,7 +225,7 @@ const dot = (color: string) => COLOR_DOT[color] ?? COLOR_DOT.grey
 								<template #leading>
 									<span
 										class="size-2 shrink-0 rounded-full"
-										:class="dot(other.color)"
+										:class="groupDot(other.color)"
 									/>
 								</template>
 								{{ other.name || 'Unnamed' }}

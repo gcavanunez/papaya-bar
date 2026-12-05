@@ -56,7 +56,8 @@ import { browserReservedCtrlKeys, isMac, paletteShortcutLabel } from '@/lib/plat
 import type { Group, HistoryMap, LookUpTab, Tab, TabGroupBy, TabSection, WindowsMap } from '@/types'
 import { useSettings } from '@/hooks/useSettings'
 import { useLibrary } from '@/hooks/useLibrary'
-import { tabGroupHex, useGlobalModals } from '@/hooks/useGlobalModals'
+import { useGlobalModals } from '@/hooks/useGlobalModals'
+import { chromeGroupHex } from '@papaya/features/groupColors'
 import { useGlobalConfirm } from '@papaya/ui/useGlobalConfirm'
 import { useCommandPalette } from '@/hooks/useCommandPalette'
 import { popoverButtonOf, useAnchoredPanel } from '@papaya/ui/useAnchoredPanel'
@@ -532,7 +533,7 @@ function sectionsByTabGroup(tabs: Tab[]): TabSection[] {
 			label: group?.title || 'Untitled group',
 			tabs: list,
 			groupId,
-			color: tabGroupHex(group?.color),
+			color: chromeGroupHex(group?.color),
 		})
 	}
 	const rank = (section: TabSection) =>
@@ -660,7 +661,7 @@ const groupChipFor = (tab: Tab) => {
 	if (groupBy.value === 'group' || !tab.groupId || tab.groupId === -1) return null
 	const group = groupById.value.get(tab.groupId)
 	return group
-		? { title: group.title || 'Untitled group', color: tabGroupHex(group.color) }
+		? { title: group.title || 'Untitled group', color: chromeGroupHex(group.color) }
 		: null
 }
 

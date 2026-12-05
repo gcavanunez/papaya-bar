@@ -8,7 +8,7 @@ import {
 	PlusIcon,
 	WindowIcon,
 } from '@heroicons/vue/16/solid'
-import { tabGroupHex } from '@/hooks/useGlobalModals'
+import { chromeGroupHex } from '@papaya/features/groupColors'
 import { button } from '@papaya/ui/button'
 import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
 import AppMenuItems from '@papaya/ui/menu/AppMenuItems.vue'
@@ -81,7 +81,7 @@ const onGroupTrigger = () => {
 							<span
 								class="size-2.5 rounded-full"
 								:style="{
-									backgroundColor: tabGroupHex(loadedGroup.color),
+									backgroundColor: chromeGroupHex(loadedGroup.color),
 								}"
 							/>
 						</span>

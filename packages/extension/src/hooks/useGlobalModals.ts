@@ -1,5 +1,6 @@
 import { Tab } from '@/types'
 import { ref } from 'vue'
+import { GROUP_COLOR_NAMES, chromeGroupHex } from '@papaya/features/groupColors'
 
 type GroupFormMode = 'create' | 'edit'
 
@@ -20,71 +21,12 @@ const mode = ref<GroupFormMode>('create')
 const editingGroupId = ref<number>(0)
 const groupSelection = ref<Tab[]>([])
 
-export const groupColors: {
-	value: chrome.tabGroups.Color
-	hex: string
-	selectedColor: string
-	bgColor: string
-}[] = [
-		{
-			bgColor: 'bg-[#DADCE0]',
-			selectedColor: 'ring-[#DADCE0]',
-			hex: '#DADCE0',
-			value: chrome.tabGroups.Color.GREY,
-		},
-		{
-			bgColor: 'bg-[#93B3F2]',
-			selectedColor: 'ring-[#93B3F2]',
-			hex: '#93B3F2',
-			value: chrome.tabGroups.Color.BLUE,
-		},
-		{
-			bgColor: 'bg-[#E49086]',
-			selectedColor: 'ring-[#E49086]',
-			hex: '#E49086',
-			value: chrome.tabGroups.Color.RED,
-		},
-		{
-			bgColor: 'bg-[#F7D775]',
-			selectedColor: 'ring-[#F7D775]',
-			hex: '#F7D775',
-			value: chrome.tabGroups.Color.YELLOW,
-		},
-		{
-			bgColor: 'bg-[#91C799]',
-			selectedColor: 'ring-[#91C799]',
-			hex: '#91C799',
-			value: chrome.tabGroups.Color.GREEN,
-		},
-		{
-			bgColor: 'bg-[#F091C8]',
-			selectedColor: 'ring-[#F091C8]',
-			hex: '#F091C8',
-			value: chrome.tabGroups.Color.PINK,
-		},
-		{
-			bgColor: 'bg-[#BC8CF2]',
-			selectedColor: 'ring-[#BC8CF2]',
-			hex: '#BC8CF2',
-			value: chrome.tabGroups.Color.PURPLE,
-		},
-		{
-			bgColor: 'bg-[#90D7E9]',
-			selectedColor: 'ring-[#90D7E9]',
-			hex: '#90D7E9',
-			value: chrome.tabGroups.Color.CYAN,
-		},
-		{
-			bgColor: 'bg-[#F0B07A]',
-			selectedColor: 'ring-[#F0B07A]',
-			hex: '#F0B07A',
-			value: chrome.tabGroups.Color.ORANGE,
-		},
-	]
-
-/** Hex for a Chrome tab-group color name ('blue', 'green', …). */
-export const tabGroupHex = (color?: string) =>
-	groupColors.find((row) => row.value === color)?.hex ?? groupColors[0].hex
+/** The colors a group can be given, in Chrome's order, as Chrome paints them */
+export const groupColors: { value: chrome.tabGroups.Color; hex: string }[] =
+	GROUP_COLOR_NAMES.map((name) => ({
+		value: name as chrome.tabGroups.Color,
+		hex: chromeGroupHex(name),
+	}))
 
 export const useGlobalModals = () => {
 	const createGroup = async ({

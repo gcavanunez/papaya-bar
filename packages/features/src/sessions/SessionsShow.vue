@@ -48,6 +48,7 @@ import EmptyState from '@papaya/ui/EmptyState.vue'
 import PageHeader from '@papaya/ui/PageHeader.vue'
 import PushedNotice from './PushedNotice.vue'
 import TabFavicon from '../TabFavicon.vue'
+import { groupDot } from '../groupColors'
 
 const props = defineProps<{ uid: string }>()
 const router = useRouter()
@@ -230,18 +231,6 @@ const windows = computed(() => {
 		blocks,
 	}))
 })
-
-const GROUP_DOT: Record<string, string> = {
-	grey: 'bg-slate-400',
-	blue: 'bg-blue-500',
-	red: 'bg-red-500',
-	yellow: 'bg-yellow-500',
-	green: 'bg-green-500',
-	pink: 'bg-pink-500',
-	purple: 'bg-purple-500',
-	cyan: 'bg-cyan-500',
-	orange: 'bg-orange-500',
-}
 
 // ---------- History ----------
 
@@ -493,7 +482,7 @@ function confirmDelete() {
 								<div class="group/g flex items-center gap-2 px-4 py-2">
 									<span
 										class="size-2.5 shrink-0 rounded-full"
-										:class="GROUP_DOT[block.group.color] ?? GROUP_DOT.grey"
+										:class="groupDot(block.group.color)"
 									/>
 									<input
 										v-if="renamingGroup === block.group"

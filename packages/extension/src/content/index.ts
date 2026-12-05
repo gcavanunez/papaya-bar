@@ -1,3 +1,4 @@
+import { groupHex } from '@papaya/features/groupColors'
 /**
  * Content script (isolated world) — matches the working layout in
  * src/content/. Handles clipboard/screenshot messages AND injects the global
@@ -71,17 +72,6 @@ function installPalette(): void {
 		run: () => void
 	}
 
-	const COLORS: Record<string, string> = {
-		grey: '#94a3b8',
-		blue: '#3b82f6',
-		red: '#ef4444',
-		yellow: '#eab308',
-		green: '#22c55e',
-		pink: '#ec4899',
-		purple: '#a855f7',
-		cyan: '#06b6d4',
-		orange: '#f97316',
-	}
 	const STYLE =
 		':host{all:initial}' +
 		// A modal <dialog> covering the viewport (its browser styles undone)
@@ -174,7 +164,7 @@ function installPalette(): void {
 				out.push({
 					label: g.title || 'Unnamed group',
 					sub: `group · ${g.tabCount} tabs`,
-					icon: `<span class="dot" style="background:${COLORS[g.color] || COLORS.grey}"></span>`,
+					icon: `<span class="dot" style="background:${groupHex(g.color)}"></span>`,
 					run: () => act({ type: 'palette.focusGroup', groupId: g.id }),
 				}),
 			)
@@ -217,7 +207,7 @@ function installPalette(): void {
 				out.push({
 					label: x.name,
 					sub: `session · ${x.tabCount} tabs`,
-					icon: `<span class="dot" style="background:${x.home ? '#cbd5e1' : COLORS[x.color] || COLORS.grey}"></span>`,
+					icon: `<span class="dot" style="background:${x.home ? '#cbd5e1' : groupHex(x.color)}"></span>`,
 					run: () => act({ type: 'palette.switch', sessionId: x.id }),
 				}),
 			)
