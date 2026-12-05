@@ -1,5 +1,19 @@
 {
-	"//": "The extension's settings, so `@` is its source (see vite.config.ts); this app's files, and the extension's global types",
-	"extends": "../extension/tsconfig.json",
-	"include": ["src/**/*.ts", "src/**/*.vue", "../extension/src/*.d.ts"]
+	"compilerOptions": {
+		"target": "ES2023",
+		"useDefineForClassFields": true,
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"jsx": "preserve",
+		"isolatedModules": true,
+		"esModuleInterop": true,
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"skipLibCheck": true,
+		"noEmit": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"types": ["vite/client"]
+	},
+	"include": ["src/**/*.ts", "src/**/*.vue"]
 }

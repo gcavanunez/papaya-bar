@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultBrowserName, ensureIdentity, renameBrowser } from './identity'
-import { memoryDevice } from './state'
+import { memoryDevice } from '@papaya/features/sessions/library/state'
 
 const MAC_UA =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36'

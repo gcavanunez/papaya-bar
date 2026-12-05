@@ -1,19 +1,10 @@
 /**
- * Contents stored apart from the library index: one chrome.storage entry per session
- * content or checkpoint (keys keep the original "version" prefix).
- * Entries never change once written, so reads are cached until the stored entry is
- * deleted or replaced.
+ * Saved tabs in chrome.storage.local: one entry per session content or checkpoint (keys
+ * keep the original "version" prefix). Entries never change once written, so reads are
+ * cached until the stored entry is deleted or replaced.
  */
-import type { SessionContent } from './model'
-
-export interface ContentBlobs {
-	get(id: string): Promise<SessionContent | null>
-	getMany(ids: string[]): Promise<Map<string, SessionContent>>
-	set(entries: Record<string, SessionContent>): Promise<void>
-	delete(ids: string[]): Promise<void>
-	/** Every stored entry's id */
-	ids(): Promise<string[]>
-}
+import type { ContentBlobs } from '@papaya/features/sessions/library/blobs'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
 
 export const VERSION_KEY_PREFIX = 'library:version:'
 const keyOf = (id: string) => `${VERSION_KEY_PREFIX}${id}`
@@ -77,32 +68,6 @@ export function chromeBlobs(options: { readOnly?: boolean } = {}): ContentBlobs 
 			return keys
 				.filter((key) => key.startsWith(VERSION_KEY_PREFIX))
 				.map((key) => key.slice(VERSION_KEY_PREFIX.length))
-		},
-	}
-}
-
-export function memoryBlobs(): ContentBlobs {
-	const data = new Map<string, string>()
-	return {
-		async get(id) {
-			const raw = data.get(id)
-			return raw ? (JSON.parse(raw) as SessionContent) : null
-		},
-		async getMany(ids) {
-			return new Map(
-				ids
-					.filter((id) => data.has(id))
-					.map((id) => [id, JSON.parse(data.get(id)!) as SessionContent]),
-			)
-		},
-		async set(entries) {
-			for (const [id, value] of Object.entries(entries)) data.set(id, JSON.stringify(value))
-		},
-		async delete(ids) {
-			for (const id of ids) data.delete(id)
-		},
-		async ids() {
-			return [...data.keys()]
 		},
 	}
 }

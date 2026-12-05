@@ -9,7 +9,13 @@ import {
 	readIndex,
 	writeIndex,
 } from './persist'
-import { createLibrary, createSession, deleteSession, listSessions, updateSession } from './store'
+import {
+	createLibrary,
+	createSession,
+	deleteSession,
+	listSessions,
+	updateSession,
+} from '@papaya/features/sessions/library/store'
 
 const settle = async () => {
 	for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 5))

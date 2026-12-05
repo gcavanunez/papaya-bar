@@ -13,7 +13,7 @@ import { initializeStore, store, getStoreContent } from '@/lib/library/oldStore'
 import type { Content } from 'tinybase'
 import { exportLibrary, type LibraryBackup } from '@/lib/library/backup'
 import { getLibrary, sendCommand } from '@/lib/library/client'
-import { planMigration, type OldStoreContent } from '@/lib/library/migrate'
+import { planMigration, type OldStoreContent } from '@papaya/features/sessions/library/migrate'
 
 const SESSIONS_KEY = 'sessions:saved'
 const SETTINGS_KEY = 'chonching-tabs-settings'

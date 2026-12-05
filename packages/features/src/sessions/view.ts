@@ -5,12 +5,22 @@
  * its tabs here, or copy a session over.
  *
  * The extension's pages and the dashboard at papaya-sync's address are the same pages: the
- * dashboard provides a pushed library for each browser, the extension its own (or, when you
- * pick another browser, that one's).
+ * dashboard provides a pushed library for each browser (pushedView), the extension its own
+ * (with what only it can do, and the parts it shows) or, when you pick another browser,
+ * that one's.
  */
-import { computed, inject, provide, ref, type ComputedRef, type InjectionKey, type Ref } from 'vue'
+import {
+	computed,
+	inject,
+	provide,
+	ref,
+	type Component,
+	type ComputedRef,
+	type InjectionKey,
+	type Ref,
+} from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import type { SessionContent } from '@/lib/library/model'
+import type { SessionContent } from './library/model'
 import {
 	getCheckpointData,
 	getSessionData,
@@ -20,10 +30,9 @@ import {
 	type CheckpointSummary,
 	type Library,
 	type SessionSummary,
-} from '@/lib/library/store'
-import type { PushInfo } from '@/lib/sync/api'
-import type { PushedLibrary } from '@/lib/sync/pushed'
-import { useLibrary } from './useLibrary'
+} from './library/store'
+import type { PushInfo } from '@papaya/protocol/promise'
+import type { PushedLibrary } from './pushed'
 
 /** A browser to look at, for the switcher */
 export interface BrowserChoice {
@@ -40,6 +49,37 @@ export interface PushedBrowser {
 	id: string
 	name: string
 	push: PushInfo
+}
+
+/** The extension's own parts the pages show with its library; Chrome is theirs alone */
+export interface LocalParts {
+	/** Why this browser's library didn't open, and what to do about it */
+	LibraryError: Component
+	/** Moving the old sessions in, once */
+	LibraryMoveCard: Component
+	/** This browser's windows aren't its open session's tabs */
+	UnlinkedBanner: Component
+	/** Whether the open session's latest changes are saved */
+	SavedStatus: Component
+}
+
+/** What only this browser's own library can do, from the Sessions pages */
+export interface LocalLibrary {
+	switchTo(id: string): Promise<void>
+	/** Save what's open as a new session */
+	saveCopy(): Promise<unknown>
+	createSession(
+		fields: { name: string; description?: string },
+		data?: SessionContent,
+	): Promise<string>
+	rename(id: string, name: string): Promise<void>
+	setNotes(id: string, description: string): Promise<void>
+	saveEdits(id: string, data: SessionContent): Promise<void>
+	restoreCheckpoint(id: string, checkpointId: string): Promise<void>
+	archive(id: string): Promise<void>
+	unarchive(id: string): Promise<void>
+	remove(id: string): Promise<void>
+	parts: LocalParts
 }
 
 export interface LibraryView {
@@ -64,7 +104,7 @@ export interface LibraryView {
 	sessionRoute: (id: string) => RouteLocationRaw
 	indexRoute: () => RouteLocationRaw
 	/** This browser's own library, with everything that changes it; null for another's */
-	local: ReturnType<typeof useLibrary> | null
+	local: LocalLibrary | null
 	/** Open a session's tabs (or a checkpoint's) in this browser; absent on the web */
 	openCopy?: (id: string, checkpointId?: string) => Promise<void>
 	/** Copy another browser's session (or a checkpoint of it) into this browser's library */
@@ -76,32 +116,6 @@ export interface LibraryView {
 const KEY: InjectionKey<LibraryView> = Symbol('library view')
 
 export const provideLibraryView = (view: LibraryView) => provide(KEY, view)
-
-/** This browser's own library, as the Sessions pages read it */
-export function localView(browsers: Ref<BrowserChoice[]> = ref([])): LibraryView {
-	const lib = useLibrary()
-	return {
-		pushed: ref(null),
-		ready: lib.ready,
-		migrated: lib.migrated,
-		sessions: lib.sessions,
-		openSession: lib.openSession,
-		archived: lib.archived,
-		revision: lib.revision,
-		needsChoice: lib.needsChoice,
-		openError: lib.openError,
-		lastUsed: lib.lastUsed,
-		library: lib.library,
-		getData: lib.getData,
-		getContent: lib.getContent,
-		listCheckpoints: lib.listCheckpoints,
-		sessionRoute: (id) => ({ name: 'sessions.show', params: { uid: id } }),
-		indexRoute: () => ({ name: 'sessions' }),
-		local: lib,
-		openCopy: lib.openCopy,
-		browsers,
-	}
-}
 
 /**
  * A browser's library as it pushed it. It opens in the background; the pages show it once
@@ -165,7 +179,9 @@ export function pushedView(options: {
 	}
 }
 
-/** What the Sessions pages show: whatever a page above provides, or this browser's own */
+/** What the Sessions pages show: the library a page above provides */
 export function useLibraryView(): LibraryView {
-	return inject(KEY, null) ?? localView()
+	const view = inject(KEY, null)
+	if (!view) throw new Error('The Sessions pages need a library: provideLibraryView above them')
+	return view
 }

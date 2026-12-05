@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Your browsers, to look at one: this one, or another as it pushed its sessions */
 import { ComputerDesktopIcon } from '@heroicons/vue/16/solid'
-import type { BrowserChoice } from '@/hooks/useLibraryView'
+import type { BrowserChoice } from './view'
 
 defineProps<{ choices: BrowserChoice[] }>()
 </script>

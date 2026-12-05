@@ -5,11 +5,11 @@
  */
 import { computed, ref } from 'vue'
 import { format, isToday } from 'date-fns'
-import { timeAgo } from '@/lib/format'
+import { timeAgo } from '@papaya/features/format'
 import { getLibrary } from '@/lib/library/client'
 import { INDEX_KEY, parseIndex, readIndex } from '@/lib/library/persist'
 import { chromeDevice } from '@/lib/library/state'
-import { SyncApiError, normalizeServer, syncApi, type BrowserInfo } from '@/lib/sync/api'
+import { SyncApiError, normalizeServer, syncApi, type BrowserInfo } from '@papaya/protocol/promise'
 import { sendSync } from '@/lib/sync/client'
 import {
 	CONNECTION_DEFAULTS,

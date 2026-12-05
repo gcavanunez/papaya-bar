@@ -2,8 +2,8 @@
 /** Looking at another browser's sessions: whose, as of when, and that they're read-only here */
 import { format } from 'date-fns'
 import { CloudArrowUpIcon } from '@heroicons/vue/16/solid'
-import type { PushedBrowser } from '@/hooks/useLibraryView'
-import { timeAgo } from '@/lib/format'
+import type { PushedBrowser } from './view'
+import { timeAgo } from '../format'
 
 const props = defineProps<{ pushed: PushedBrowser }>()
 const at = () => Date.parse(props.pushed.push.at)

@@ -4,7 +4,7 @@
  * taken what the worker saved, so code after `await` sees the result.
  */
 import { followLibrary, type PageLibrary } from './runtime'
-import type { Library } from './store'
+import type { Library } from '@papaya/features/sessions/library/store'
 import type { CommandArgs, CommandName, CommandResult } from './writer'
 
 /** Asks the worker to open the library (and upgrade it) if it has not yet */

@@ -1,7 +1,8 @@
 /**
- * The dashboard at papaya-sync's address: your browsers' sessions, as each pushed them,
- * on the extension's own Sessions pages. papaya-sync signs you in (an emailed code, then a
- * cookie) and serves this app; it reads pushes through the same API the extension does.
+ * The dashboard at papaya-sync's address: your browsers' sessions, as each pushed them, on
+ * the Sessions pages the extension shows too (@papaya/features). papaya-sync signs you in
+ * (an emailed code, then a cookie) and serves this app; it reads pushes through the same
+ * API the extension does.
  */
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -26,12 +27,12 @@ const router = createRouter({
 			children: [
 				{
 					path: '',
-					component: () => import('@/views/SessionsIndex.vue'),
+					component: () => import('@papaya/features/sessions/SessionsIndex.vue'),
 					name: 'sessions',
 				},
 				{
 					path: 'sessions/:uid',
-					component: () => import('@/views/SessionsShow.vue'),
+					component: () => import('@papaya/features/sessions/SessionsShow.vue'),
 					name: 'sessions.show',
 					props: true,
 				},

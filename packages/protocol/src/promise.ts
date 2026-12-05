@@ -1,24 +1,18 @@
 /**
- * papaya-sync's API as Papaya calls it: from a page to sign in and list your browsers, from
- * the background worker to push, and from the dashboard. Each method is one call on the
- * client made from the contract (`@papaya/protocol`), so paths, inputs and answers all come
- * from there, and answers are checked as they arrive. Requests carry the browser's own token
+ * papaya-sync's API as promises, as Papaya calls it: from the extension's pages to sign in
+ * and list your browsers, from its background worker to push, and from the dashboard. Each
+ * method is one call on the client made from the contract (client.ts), so paths, inputs and
+ * answers all come from there, and answers are checked as they arrive. Requests carry the browser's own token
  * (pb_…) once it has one; the dashboard's carry its cookie instead.
  */
-import type { ApiError } from '@papaya/protocol/errors'
-import * as Client from '@papaya/protocol/client'
-import type { BrowserInfo, PushInfo, PushInput } from '@papaya/protocol/schema'
+import * as Client from './client'
+import type { ApiError } from './errors'
+import type { BrowserInfo, PushInfo, PushInput } from './schema'
 import { Cause, Effect, Exit, Schema } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 
 export type { BrowserInfo, PushInfo }
 export type PushRequest = PushInput
-
-/**
- * Your papaya-sync's address, filled in on the Account page: VITE_PAPAYA_SYNC_URL when built
- * (in packages/extension/.env.local, which git ignores), or nothing to fill in.
- */
-export const DEFAULT_SERVER: string = import.meta.env.VITE_PAPAYA_SYNC_URL ?? ''
 
 /**
  * What papaya-sync answered instead, or `Offline` when it couldn't be reached. `tag` is the

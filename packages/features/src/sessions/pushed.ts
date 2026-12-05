@@ -5,11 +5,11 @@
  * all of them, so both look like the Sessions pages they are.
  */
 import type { Content } from 'tinybase'
-import type { ContentBlobs } from '@/lib/library/blobs'
-import type { SessionContent } from '@/lib/library/model'
-import { memoryDevice, memoryRuntime } from '@/lib/library/state'
-import { createLibrary, type Library } from '@/lib/library/store'
-import type { PushInfo, SyncApi } from './api'
+import type { ContentBlobs } from './library/blobs'
+import type { SessionContent } from './library/model'
+import { memoryDevice, memoryRuntime } from './library/state'
+import { createLibrary, type Library } from './library/store'
+import type { PushInfo, SyncApi } from '@papaya/protocol/promise'
 
 export interface PushedLibrary {
 	lib: Library

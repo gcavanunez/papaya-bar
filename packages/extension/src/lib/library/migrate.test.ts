@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import { restoreSnapshot } from '@/lib/restore'
-import { parseVersion } from './model'
+import { parseVersion } from '@papaya/features/sessions/library/model'
 import {
 	planMigration,
 	type OldSavedSession,
 	type OldStoreContent,
 	type PendingOp,
-} from './migrate'
+} from '@papaya/features/sessions/library/migrate'
 
 const NOW = Date.UTC(2026, 10, 11)
 

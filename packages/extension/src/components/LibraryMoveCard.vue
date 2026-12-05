@@ -9,8 +9,8 @@ import { toast } from 'vue-sonner'
 import { ArrowDownTrayIcon, RectangleStackIcon } from '@heroicons/vue/16/solid'
 import { useLibrary } from '@/hooks/useLibrary'
 import { downloadBackup } from '@/lib/dataBackup'
-import { pluralize } from '@/lib/format'
-import type { MigrationResult } from '@/lib/library/migrate'
+import { pluralize } from '@papaya/features/format'
+import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
 import AppButton from '@papaya/ui/AppButton.vue'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })

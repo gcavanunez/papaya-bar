@@ -9,7 +9,12 @@
 import { isOwnPage } from '@/lib/liveTabs'
 import type { RestoreResult } from '@/lib/restore'
 import { captureOpen, openCopy } from './actions'
-import { createSession, deleteSession, getOpenSessionId, type Library } from './store'
+import {
+	createSession,
+	deleteSession,
+	getOpenSessionId,
+	type Library,
+} from '@papaya/features/sessions/library/store'
 
 export interface GroupSaved {
 	sessionId: string

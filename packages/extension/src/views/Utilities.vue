@@ -4,13 +4,13 @@ import { ArrowTopRightOnSquareIcon, DocumentDuplicateIcon, LinkIcon } from '@her
 import { toast } from 'vue-sonner'
 import { useSettings } from '@/hooks/useSettings'
 import { copyToClipboard, formatUrlAsMarkdown } from '@/utils'
-import { getDisplayUrl, pluralize } from '@/lib/format'
+import { getDisplayUrl, pluralize } from '@papaya/features/format'
 import { button } from '@papaya/ui/button'
 import AppButton from '@papaya/ui/AppButton.vue'
 import AppTextarea from '@papaya/ui/forms/AppTextarea.vue'
 import EmptyState from '@papaya/ui/EmptyState.vue'
 import PageHeader from '@papaya/ui/PageHeader.vue'
-import TabFavicon from '@/components/TabFavicon.vue'
+import TabFavicon from '@papaya/features/TabFavicon.vue'
 
 const textWithUrls = ref('')
 const isOpening = ref(false)

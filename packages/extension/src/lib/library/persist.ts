@@ -93,6 +93,23 @@ export async function followLibraryIndex(store: Store) {
 	}
 }
 
+/**
+ * Where a stored index is kept as it was before an upgrade changed it, in case one goes
+ * wrong: one copy per schema it was at. (An index still in the mergeable form needs no
+ * copy: it's converted and left as it was.)
+ */
+export const INDEX_COPY_PREFIX = 'library:store:schema-'
+
+/** Copy a stored index, as it is, before upgrading it, unless its schema's copy is already there */
+export async function keepIndexCopy(index: StoredIndex): Promise<void> {
+	const [tables, values] = index.content
+	const key = INDEX_COPY_PREFIX + (Number(values.schemaVersion) || 0)
+	if (key in (await chrome.storage.local.get(key))) return
+	await chrome.storage.local.set({
+		[key]: { epoch: index.epoch, revision: index.revision, tables, values },
+	})
+}
+
 // ==================== The mergeable index of schemas 1 to 4 ====================
 
 type Stamped = [unknown, ...unknown[]]

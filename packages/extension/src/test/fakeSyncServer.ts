@@ -4,7 +4,7 @@
  * own tests cover it; this follows its answers, not its storage. Papaya's client checks every
  * answer against the contract, so these must match it.
  */
-import type { BrowserInfo, PushInfo, PushRequest } from '@/lib/sync/api'
+import type { BrowserInfo, PushInfo, PushRequest } from '@papaya/protocol/promise'
 
 export const SERVER = 'https://sync.test'
 

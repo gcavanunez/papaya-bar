@@ -10,10 +10,10 @@
 import * as actions from './actions'
 import { importLibrary, type LibraryBackup } from './backup'
 import { COMMAND_MESSAGE, OPEN_MESSAGE, type WorkerReply } from './client'
-import type { MigrationResult } from './migrate'
+import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
 import * as groups from './groups'
 import { renameBrowser } from './identity'
-import type { LibrarySession, SessionContent } from './model'
+import type { LibrarySession, SessionContent } from '@papaya/features/sessions/library/model'
 import { openLibrary, type WriterLibrary } from './runtime'
 import {
 	applyMigration,
@@ -24,7 +24,7 @@ import {
 	setStatus,
 	updateSession,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 
 /**
  * Everything a page or the palette may ask the worker to do. Arguments and results

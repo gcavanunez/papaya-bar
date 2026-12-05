@@ -5,9 +5,9 @@
  */
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import type { BrowserChoice } from '@/hooks/useLibraryView'
+import type { BrowserChoice } from '@papaya/features/sessions/view'
 import { useSync } from '@/hooks/useSync'
-import { timeAgo } from '@/lib/format'
+import { timeAgo } from '@papaya/features/format'
 import SessionsLibrary from './SessionsLibrary.vue'
 
 const route = useRoute()

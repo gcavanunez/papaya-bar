@@ -3,8 +3,8 @@ import { installFakeChrome } from '@/test/fakeChrome'
 import { sampleV1Store } from '@/test/libraryV1'
 import { sampleV2Entries, sampleV2Store } from '@/test/libraryV2'
 import { exportLibrary, importLibrary, type LibraryBackup } from './backup'
-import { planMigration } from './migrate'
-import type { SessionContent } from './model'
+import { planMigration } from '@papaya/features/sessions/library/migrate'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
 import {
 	createLibrary,
 	createSession,
@@ -19,7 +19,7 @@ import {
 	referencedEntries,
 	setContent,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 
 const data = (...urls: string[]): SessionContent => ({
 	tabs: urls.map((url) => ({

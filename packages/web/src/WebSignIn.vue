@@ -6,7 +6,7 @@
 import { nextTick, ref } from 'vue'
 import AppButton from '@papaya/ui/AppButton.vue'
 import AppInput from '@papaya/ui/forms/AppInput.vue'
-import { SyncApiError } from '@/lib/sync/api'
+import { SyncApiError } from '@papaya/protocol/promise'
 import { api, errorText, signIn } from './api'
 
 const host = location.host

@@ -1,5 +1,10 @@
 import { cycleGroup, focusGroup, listOpenGroups } from './src/lib/tabGroups'
-import { HOME_ID, getOpenSessionId, isMigrated, listSessions } from './src/lib/library/store'
+import {
+	HOME_ID,
+	getOpenSessionId,
+	isMigrated,
+	listSessions,
+} from '@papaya/features/sessions/library/store'
 import { createAutosaver } from './src/lib/library/autosave'
 import { createLibraryWriter } from './src/lib/library/writer'
 import { createSyncWorker } from './src/lib/sync/worker'

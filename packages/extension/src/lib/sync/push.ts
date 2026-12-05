@@ -10,9 +10,10 @@
  */
 import { VERSION_KEY_PREFIX } from '@/lib/library/blobs'
 import { readIndex } from '@/lib/library/persist'
-import { DEVICE_DEFAULTS, DEVICE_KEY, type DeviceState } from '@/lib/library/state'
-import { createLibrary, referencedEntries } from '@/lib/library/store'
-import { SyncApiError, type PushInfo, type SyncApi } from './api'
+import { DEVICE_DEFAULTS, type DeviceState } from '@papaya/features/sessions/library/state'
+import { DEVICE_KEY } from '@/lib/library/state'
+import { createLibrary, referencedEntries } from '@papaya/features/sessions/library/store'
+import { SyncApiError, type PushInfo, type SyncApi } from '@papaya/protocol/promise'
 
 /** Saved tabs in one upload, at most, as JSON: under the server's 8 MB with room to spare */
 export const UPLOAD_BATCH_BYTES = 4 * 1024 * 1024

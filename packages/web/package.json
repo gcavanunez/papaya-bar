@@ -1,6 +1,6 @@
 {
 	"name": "@papaya/web",
-	"description": "The dashboard at papaya-sync's address: your browsers' sessions, on the extension's own Sessions pages",
+	"description": "The dashboard at papaya-sync's address: your browsers' sessions, on the Sessions pages it shares with the extension (@papaya/features)",
 	"private": true,
 	"type": "module",
 	"version": "0.1.0",
@@ -11,6 +11,8 @@
 	},
 	"dependencies": {
 		"@heroicons/vue": "^2.2.0",
+		"@papaya/features": "workspace:*",
+		"@papaya/protocol": "workspace:*",
 		"@papaya/ui": "workspace:*",
 		"focus-visible": "^5.2.1",
 		"vue": "3.5.17",
@@ -18,7 +20,6 @@
 	},
 	"devDependencies": {
 		"@tailwindcss/vite": "^4.1.11",
-		"@types/chrome": "^0.1.0",
 		"@vitejs/plugin-vue": "5.2.1",
 		"tailwindcss": "^4.1.11",
 		"typescript": "^5.8.3",

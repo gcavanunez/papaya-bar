@@ -6,9 +6,9 @@ import { storedLibrary } from '@/test/storedLibrary'
 import { exportLibrary } from './backup'
 import { VERSION_KEY_PREFIX } from './blobs'
 import { COMMAND_MESSAGE, createLibraryClient, type LibraryClient } from './client'
-import { planMigration } from './migrate'
-import type { SessionContent } from './model'
-import { INDEX_KEY, OLD_INDEX_KEY, fromMergeable } from './persist'
+import { planMigration } from '@papaya/features/sessions/library/migrate'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
+import { INDEX_KEY, OLD_INDEX_KEY, fromMergeable, INDEX_COPY_PREFIX } from './persist'
 import {
 	applyMigration,
 	createLibrary,
@@ -27,9 +27,8 @@ import {
 	setLink,
 	updateSession,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 import { DEVICE_KEY } from './state'
-import { INDEX_COPY_PREFIX } from './upgrade'
 import { createLibraryWriter, type LibraryWriter } from './writer'
 
 const OWN_PAGE = 'chrome-extension://papaya-test/index.html#/panel'

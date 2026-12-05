@@ -8,18 +8,18 @@ import { toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { useSync } from '@/hooks/useSync'
-import {
-	localView,
-	provideLibraryView,
-	pushedView,
-	type BrowserChoice,
-} from '@/hooks/useLibraryView'
-import { pluralize } from '@/lib/format'
+import { localView } from '@/hooks/localView'
+import { provideLibraryView, pushedView, type BrowserChoice } from '@papaya/features/sessions/view'
+import { pluralize } from '@papaya/features/format'
 import { openCopy as openCopyOf } from '@/lib/library/actions'
 import { sendCommand } from '@/lib/library/client'
-import { getCheckpointData, getSession, getSessionData } from '@/lib/library/store'
-import { syncApi } from '@/lib/sync/api'
-import { openPushedLibrary } from '@/lib/sync/pushed'
+import {
+	getCheckpointData,
+	getSession,
+	getSessionData,
+} from '@papaya/features/sessions/library/store'
+import { syncApi } from '@papaya/protocol/promise'
+import { openPushedLibrary } from '@papaya/features/sessions/pushed'
 
 const props = defineProps<{ browserId?: string; choices: BrowserChoice[] }>()
 const router = useRouter()

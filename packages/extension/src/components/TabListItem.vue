@@ -7,9 +7,9 @@ import {
 	ArrowsRightLeftIcon,
 } from '@heroicons/vue/16/solid'
 import type { Group, Tab, WindowsMap } from '@/types'
-import { getDisplayUrl } from '@/lib/format'
+import { getDisplayUrl } from '@papaya/features/format'
 import { button } from '@papaya/ui/button'
-import TabFavicon from './TabFavicon.vue'
+import TabFavicon from '@papaya/features/TabFavicon.vue'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 
 defineProps<{

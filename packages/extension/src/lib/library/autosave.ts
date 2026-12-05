@@ -19,7 +19,7 @@ import {
 	isMigrated,
 	setLink,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 import type { LibraryWriter } from './writer'
 
 /** A change saves after this long without another */

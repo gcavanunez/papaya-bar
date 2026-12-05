@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { getHostname } from '@/lib/format'
+import { getHostname } from './format'
 
 const props = withDefaults(
 	defineProps<{

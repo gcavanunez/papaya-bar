@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
-import type { SessionContent } from './model'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
 import {
 	captureOpen,
 	keepOpen,
@@ -33,7 +33,7 @@ import {
 	referencedEntries,
 	setContent,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 
 const OWN_PAGE = 'chrome-extension://papaya-test/index.html#/panel'
 

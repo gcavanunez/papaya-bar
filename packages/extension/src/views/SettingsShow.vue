@@ -11,7 +11,7 @@ import {
 import { useColorMode } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { useSettings } from '@/hooks/useSettings'
-import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
+import { useGlobalConfirm } from '@papaya/ui/useGlobalConfirm'
 import {
 	downloadBackup,
 	getBackupStats,
@@ -19,7 +19,7 @@ import {
 	type BackupStats,
 	type ImportMode,
 } from '@/lib/dataBackup'
-import { pluralize } from '@/lib/format'
+import { pluralize } from '@papaya/features/format'
 import AppButton from '@papaya/ui/AppButton.vue'
 import AppSwitch from '@papaya/ui/forms/AppSwitch.vue'
 import BrowserNameField from '@/components/BrowserNameField.vue'

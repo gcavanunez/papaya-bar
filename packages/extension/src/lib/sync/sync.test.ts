@@ -2,12 +2,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import { SERVER, fakeSyncServer, type FakeSyncServer } from '@/test/fakeSyncServer'
 import { VERSION_KEY_PREFIX } from '@/lib/library/blobs'
-import type { SessionContent } from '@/lib/library/model'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
 import { readIndex } from '@/lib/library/persist'
 import { DEVICE_KEY } from '@/lib/library/state'
-import { createSession, getSession, referencedEntries, setContent } from '@/lib/library/store'
+import {
+	createSession,
+	getSession,
+	referencedEntries,
+	setContent,
+} from '@papaya/features/sessions/library/store'
 import { createLibraryWriter, type LibraryWriter } from '@/lib/library/writer'
-import { syncApi } from './api'
+import { syncApi } from '@papaya/protocol/promise'
 import { UPLOAD_BATCH_BYTES, pushLibrary } from './push'
 import { CONNECTION_KEY, SYNC_STATE_KEY, syncStatus, type SyncState } from './state'
 import {

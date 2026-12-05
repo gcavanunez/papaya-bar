@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useNow } from '@vueuse/core'
 import { format } from 'date-fns'
 import { useLibrary } from '@/hooks/useLibrary'
-import { timeAgo } from '@/lib/format'
+import { timeAgo } from '@papaya/features/format'
 
 const { savedAt, needsChoice } = useLibrary()
 const now = useNow({ interval: 30_000 })

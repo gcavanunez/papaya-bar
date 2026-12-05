@@ -5,11 +5,11 @@
  */
 import { computed, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
-import { pluralize, timeAgo } from '@/lib/format'
+import { pluralize, timeAgo } from '@papaya/features/format'
 import { openCopy as openCopyOf } from '@/lib/library/actions'
 import { getLibrary, sendCommand } from '@/lib/library/client'
-import type { MigrationResult } from '@/lib/library/migrate'
-import type { SessionContent } from '@/lib/library/model'
+import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
 import {
 	HOME_ID,
 	getCheckpoint,
@@ -24,8 +24,8 @@ import {
 	listSessions,
 	type Library,
 	type SessionSummary,
-} from '@/lib/library/store'
-import type { Link } from '@/lib/library/state'
+} from '@papaya/features/sessions/library/store'
+import type { Link } from '@papaya/features/sessions/library/state'
 
 // ==================== Shared (per-document) state ====================
 

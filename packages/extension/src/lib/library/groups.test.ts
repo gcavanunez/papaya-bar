@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import { openCopy } from './actions'
 import { saveGroupAsSession, saveGroupsAsSessions, undoSaveGroup } from './groups'
-import { isOneGroup, type SessionContent } from './model'
+import { isOneGroup, type SessionContent } from '@papaya/features/sessions/library/model'
 import {
 	createLibrary,
 	createSession,
@@ -13,7 +13,7 @@ import {
 	markOpen,
 	referencedEntries,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 
 const OWN_PAGE = 'chrome-extension://papaya-test/index.html#/panel'
 

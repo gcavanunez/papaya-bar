@@ -5,10 +5,21 @@
 import type { Store } from 'tinybase'
 import { chromeBlobs } from './blobs'
 import { ensureIdentity } from './identity'
-import { OLD_INDEX_KEY, followLibraryIndex, fromMergeable, readIndex, writeIndex } from './persist'
+import {
+	OLD_INDEX_KEY,
+	followLibraryIndex,
+	fromMergeable,
+	readIndex,
+	writeIndex,
+	keepIndexCopy,
+} from './persist'
 import { chromeDevice, chromeRuntime } from './state'
-import { createLibrary, releaseEntries, type Library } from './store'
-import { keepIndexCopy, upgradeLibrary } from './upgrade'
+import {
+	createLibrary,
+	releaseEntries,
+	type Library,
+} from '@papaya/features/sessions/library/store'
+import { upgradeLibrary } from '@papaya/features/sessions/library/upgrade'
 
 export interface WriterLibrary {
 	lib: Library

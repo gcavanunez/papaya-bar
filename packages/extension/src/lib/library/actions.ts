@@ -22,7 +22,7 @@ import {
 	type ContentMode,
 	type SavedTab,
 	type SessionContent,
-} from './model'
+} from '@papaya/features/sessions/library/model'
 import {
 	HOME_ID,
 	addCheckpoint,
@@ -39,7 +39,7 @@ import {
 	setLink,
 	type ContentWrite,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 
 export function toVersionTab(tab: chrome.tabs.Tab, windowId = tab.windowId): SavedTab {
 	const favIconUrl = tab.favIconUrl ?? ''

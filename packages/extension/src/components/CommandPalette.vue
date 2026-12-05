@@ -24,7 +24,7 @@ import {
 	MagnifyingGlassIcon,
 	PlusIcon,
 } from '@heroicons/vue/16/solid'
-import TabFavicon from './TabFavicon.vue'
+import TabFavicon from '@papaya/features/TabFavicon.vue'
 import { useLibrary } from '@/hooks/useLibrary'
 import { useChromeTabs } from '@/hooks/useChromeTabs'
 import { useCommandPalette } from '@/hooks/useCommandPalette'

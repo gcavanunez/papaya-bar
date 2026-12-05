@@ -23,10 +23,10 @@ import { useRoute } from 'vue-router'
 import { useChromeTabs } from '@/hooks/useChromeTabs'
 import { useSync } from '@/hooks/useSync'
 import { useGlobalModals } from '@/hooks/useGlobalModals'
-import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
+import { useGlobalConfirm } from '@papaya/ui/useGlobalConfirm'
 import { useCommandPalette } from '@/hooks/useCommandPalette'
 import { button } from '@papaya/ui/button'
-import { isOwnExtensionUrl } from '@/lib/format'
+import { isOwnExtensionUrl } from '@/lib/extensionUrl'
 import { paletteShortcutLabel } from '@/lib/platform'
 
 const { open: openPalette } = useCommandPalette()

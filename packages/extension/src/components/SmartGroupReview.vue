@@ -9,13 +9,13 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { Menu, MenuButton } from '@headlessui/vue'
 import { ArrowsPointingInIcon, ChevronDownIcon, XMarkIcon } from '@heroicons/vue/16/solid'
 import type { SmartGroup } from '@/hooks/useSmartGroup'
-import { pluralize } from '@/lib/format'
+import { pluralize } from '@papaya/features/format'
 import type { Engine } from '@/lib/smartGroup'
 import { button } from '@papaya/ui/button'
 import AppButton from '@papaya/ui/AppButton.vue'
 import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
 import AppMenuItems from '@papaya/ui/menu/AppMenuItems.vue'
-import TabFavicon from '@/components/TabFavicon.vue'
+import TabFavicon from '@papaya/features/TabFavicon.vue'
 
 const props = defineProps<{ smart: SmartGroup }>()
 

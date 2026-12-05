@@ -3,7 +3,7 @@
  * once, and a name you can change. Both live in the device state, which is never part
  * of the library itself.
  */
-import type { DeviceState, StateStore } from './state'
+import type { DeviceState, StateStore } from '@papaya/features/sessions/library/state'
 
 interface Brand {
 	brand: string

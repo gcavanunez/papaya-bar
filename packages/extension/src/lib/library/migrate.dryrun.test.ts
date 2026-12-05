@@ -11,11 +11,16 @@ import { describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import { restoreSnapshot } from '@/lib/restore'
 import { VERSION_KEY_PREFIX } from './blobs'
-import { parseVersion } from './model'
-import { planMigration, type OldSavedSession } from './migrate'
+import { parseVersion } from '@papaya/features/sessions/library/model'
+import { planMigration, type OldSavedSession } from '@papaya/features/sessions/library/migrate'
 import { INDEX_KEY, OLD_INDEX_KEY } from './persist'
 import { openLibrary } from './runtime'
-import { applyMigration, createLibrary, deleteSession, listSessions } from './store'
+import {
+	applyMigration,
+	createLibrary,
+	deleteSession,
+	listSessions,
+} from '@papaya/features/sessions/library/store'
 
 const path = process.env.PAPAYA_BACKUP?.replace(/^~/, process.env.HOME ?? '~')
 

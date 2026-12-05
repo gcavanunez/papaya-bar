@@ -1,5 +1,5 @@
 import { INDEX_KEY, parseIndex } from '@/lib/library/persist'
-import { createLibrary, type Library } from '@/lib/library/store'
+import { createLibrary, type Library } from '@papaya/features/sessions/library/store'
 
 /** A library holding the index the worker stored, to check what is stored rather than in memory */
 export function storedLibrary(storage: { get(key: string): unknown }): Library {

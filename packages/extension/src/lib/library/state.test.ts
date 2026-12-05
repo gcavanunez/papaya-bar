@@ -2,14 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
 import {
 	DEVICE_DEFAULTS,
-	DEVICE_KEY,
-	RUNTIME_KEY,
-	chromeDevice,
-	chromeRuntime,
-	chromeState,
 	memoryDevice,
 	memoryRuntime,
-} from './state'
+} from '@papaya/features/sessions/library/state'
+import { DEVICE_KEY, RUNTIME_KEY, chromeDevice, chromeRuntime, chromeState } from './state'
 
 const settle = async () => {
 	for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 5))

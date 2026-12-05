@@ -10,16 +10,9 @@
  * index from schemas 1 to 4 is converted from its mergeable form before it gets here.
  */
 import { makePreview, type SavedTab, type SessionContent } from './model'
-import type { StoredIndex } from './persist'
 import type { Library } from './store'
 
 export const LIBRARY_SCHEMA_VERSION = 4
-/**
- * Where a stored index is kept as it was before an upgrade changed it, in case one goes
- * wrong: one copy per schema it was at. (An index still in the mergeable form needs no
- * copy: it's converted and left as it was.)
- */
-export const INDEX_COPY_PREFIX = 'library:store:schema-'
 
 /** Each link takes the index from its version to the next, and records that it did */
 const LINKS: Record<number, (lib: Library) => Promise<void>> = {
@@ -58,16 +51,6 @@ export async function upgradeLibrary(lib: Library, options: UpgradeOptions = {})
 	if (version > LIBRARY_SCHEMA_VERSION) throw new Error(UNKNOWN_SCHEMA_ERROR)
 	await options.keepCopy?.()
 	for (; version < LIBRARY_SCHEMA_VERSION; version++) await LINKS[version](lib)
-}
-
-/** Copy a stored index, as it is, before upgrading it, unless its schema's copy is already there */
-export async function keepIndexCopy(index: StoredIndex): Promise<void> {
-	const [tables, values] = index.content
-	const key = INDEX_COPY_PREFIX + (Number(values.schemaVersion) || 0)
-	if (key in (await chrome.storage.local.get(key))) return
-	await chrome.storage.local.set({
-		[key]: { epoch: index.epoch, revision: index.revision, tables, values },
-	})
 }
 
 const LEGACY_VALUES = ['openSessionId', 'parkedSessionId', 'homeSessionId'] as const

@@ -25,10 +25,10 @@ import {
 	TrashIcon,
 	XMarkIcon,
 } from '@heroicons/vue/16/solid'
-import { useLibraryView } from '@/hooks/useLibraryView'
-import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
-import { getDisplayUrl, pluralize, timeAgo } from '@/lib/format'
-import { removeGroup, removeTab, renameGroup, ungroup, type Edit } from '@/lib/library/edits'
+import { useLibraryView } from './view'
+import { useGlobalConfirm } from '@papaya/ui/useGlobalConfirm'
+import { getDisplayUrl, pluralize, timeAgo } from '../format'
+import { removeGroup, removeTab, renameGroup, ungroup, type Edit } from './library/edits'
 import {
 	emptyContent,
 	sameContent,
@@ -36,7 +36,7 @@ import {
 	type SessionContent,
 	type SavedGroup,
 	type SavedTab,
-} from '@/lib/library/model'
+} from './library/model'
 import { button } from '@papaya/ui/button'
 import AppButton from '@papaya/ui/AppButton.vue'
 import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
@@ -45,12 +45,9 @@ import AppModal from '@papaya/ui/AppModal.vue'
 import AppInput from '@papaya/ui/forms/AppInput.vue'
 import AppTextarea from '@papaya/ui/forms/AppTextarea.vue'
 import EmptyState from '@papaya/ui/EmptyState.vue'
-import LibraryError from '@/components/LibraryError.vue'
 import PageHeader from '@papaya/ui/PageHeader.vue'
-import PushedNotice from '@/components/PushedNotice.vue'
-import SavedStatus from '@/components/SavedStatus.vue'
-import TabFavicon from '@/components/TabFavicon.vue'
-import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
+import PushedNotice from './PushedNotice.vue'
+import TabFavicon from '../TabFavicon.vue'
 
 const props = defineProps<{ uid: string }>()
 const router = useRouter()
@@ -342,7 +339,7 @@ function confirmDelete() {
 			</template>
 			<template #actions>
 				<template v-if="isOpen && local">
-					<SavedStatus />
+					<component :is="local.parts.SavedStatus" />
 					<span
 						class="bg-papaya-900/10 text-papaya-900 rounded-full px-2.5 py-1 text-xs font-medium"
 					>
@@ -462,7 +459,7 @@ function confirmDelete() {
 				</div>
 				<PushedNotice v-else-if="pushed" :pushed="pushed" />
 				<template v-else-if="isOpen && local">
-					<UnlinkedBanner />
+					<component :is="local.parts.UnlinkedBanner" />
 					<p
 						v-if="!needsChoice"
 						class="dark:border-vercel-accents-2 dark:text-vercel-accents-6 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 dark:bg-black"
@@ -705,7 +702,7 @@ function confirmDelete() {
 		</div>
 	</div>
 	<div v-else-if="openError" class="page-container py-8">
-		<LibraryError v-if="local" class="max-w-xl" />
+		<component :is="local.parts.LibraryError" v-if="local" class="max-w-xl" />
 		<p
 			v-else
 			class="max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"

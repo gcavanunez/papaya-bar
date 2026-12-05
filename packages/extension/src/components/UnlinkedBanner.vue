@@ -7,9 +7,9 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ExclamationTriangleIcon } from '@heroicons/vue/16/solid'
 import { useLibrary } from '@/hooks/useLibrary'
-import { pluralize } from '@/lib/format'
+import { pluralize } from '@papaya/features/format'
 import { isOwnPage } from '@/lib/liveTabs'
-import { isRealUrl } from '@/lib/library/model'
+import { isRealUrl } from '@papaya/features/sessions/library/model'
 import AppButton from '@papaya/ui/AppButton.vue'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })

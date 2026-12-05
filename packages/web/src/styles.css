@@ -1,7 +1,7 @@
 /* Papaya's design system (@papaya/ui): Tailwind, its theme and the shared utilities */
 @import '@papaya/ui/styles.css';
 
-/* This app's own files, and the extension's Sessions pages it shows */
+/* This app's own files, and the shared features it shows */
 @source '../index.html';
 @source '.';
-@source '../../extension/src';
+@source '../../features/src';

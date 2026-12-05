@@ -12,12 +12,13 @@ import { toast } from 'vue-sonner'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
 import { useSettings } from '@/hooks/useSettings'
 import { formatUrlAsMarkdown, copyToClipboard } from '@/utils'
-import { dayLabel, getDisplayUrl, isOwnExtensionUrl, pluralize } from '@/lib/format'
+import { dayLabel, getDisplayUrl, pluralize } from '@papaya/features/format'
+import { isOwnExtensionUrl } from '@/lib/extensionUrl'
 import { button } from '@papaya/ui/button'
 import EmptyState from '@papaya/ui/EmptyState.vue'
 import PageHeader from '@papaya/ui/PageHeader.vue'
 import SearchInput from '@papaya/ui/forms/SearchInput.vue'
-import TabFavicon from '@/components/TabFavicon.vue'
+import TabFavicon from '@papaya/features/TabFavicon.vue'
 
 const search = ref('')
 const debouncedSearch = debouncedRef(search, 300)

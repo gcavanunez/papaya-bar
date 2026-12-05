@@ -4,9 +4,9 @@
  * from anything but signing in shows the sign-in screen again.
  */
 import { computed, ref } from 'vue'
-import { SyncApiError, syncApi, type BrowserInfo } from '@/lib/sync/api'
-import { timeAgo } from '@/lib/format'
-import type { BrowserChoice } from '@/hooks/useLibraryView'
+import { SyncApiError, syncApi, type BrowserInfo } from '@papaya/protocol/promise'
+import { timeAgo } from '@papaya/features/format'
+import type { BrowserChoice } from '@papaya/features/sessions/view'
 
 /** Who's signed in: undefined while checking, null when nobody is */
 export const user = ref<{ readonly email: string } | null | undefined>(undefined)

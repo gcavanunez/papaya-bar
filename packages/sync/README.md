@@ -77,13 +77,14 @@ leaves a line with Resend's id for it, never the code.
 
 The service's own address (say `https://sync.example.com/`) is a read-only dashboard, for any
 device on the tailnet: your phone, say. Sign in with an emailed code, then pick a browser: its
-sessions, their tabs and their History, on the extension's own Sessions pages.
+sessions, their tabs and their History, on the same Sessions pages as the extension's.
 
-It's an app, `packages/web`, made of the extension's own Sessions pages and `@papaya/ui`.
-`pnpm run build:web` makes `packages/web/dist`, which papaya-sync serves (from the checkout by default; `webRoot`
-in service.json says otherwise) at every address outside `/api`. The app signs in and reads
-pushes through the API, as the extension does, with the dashboard's cookie instead of a
-browser's token. Without a build, the address says so, and how to build it.
+It's an app, `packages/web`, showing the Sessions pages from `@papaya/features` (shared with the
+extension) in `@papaya/ui`'s design. `pnpm run build:web` makes `packages/web/dist`, which
+papaya-sync serves (from the checkout by default; `webRoot` in service.json says otherwise) at
+every address outside `/api`. The app signs in and reads pushes through the API, as the
+extension does, with the dashboard's cookie instead of a browser's token. Without a build, the
+address says so, and how to build it.
 
 The session is a cookie (HttpOnly, SameSite=Lax; `__Host-` and Secure behind Caddy's HTTPS),
 lasting 30 days from its last use and stored only as a hash. It reads, and signs browsers or

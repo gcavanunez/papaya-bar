@@ -10,9 +10,9 @@ import {
 } from '@heroicons/vue/16/solid'
 import { Tab, HistoryMap, Group } from '@/types'
 import { computed, ref } from 'vue'
-import { getDisplayUrl } from '@/lib/format'
+import { getDisplayUrl } from '@papaya/features/format'
 import { button } from '@papaya/ui/button'
-import TabFavicon from './TabFavicon.vue'
+import TabFavicon from '@papaya/features/TabFavicon.vue'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 
 interface Props {

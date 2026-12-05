@@ -14,7 +14,7 @@
  * doesn't exist goes back to the model as an error to fix) and sees each group the
  * moment it's proposed.
  */
-import { pluralize } from '@/lib/format'
+import { pluralize } from '@papaya/features/format'
 import { authHeader, firstSentence, request, type OpencodeConnection } from '@/lib/opencode'
 import {
 	GROUPING_RULES,

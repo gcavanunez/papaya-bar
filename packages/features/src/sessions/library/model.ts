@@ -5,7 +5,7 @@
  *
  * Plain data only, so the migration and its dry run work without Chrome or a store.
  */
-import { getHostname } from '@/lib/format'
+import { getHostname } from '../../format'
 
 /** Derived, never stored: open on this device, archived, or closed */
 export type SessionStatus = 'open' | 'closed' | 'archived'

@@ -3,7 +3,11 @@
  * reads the old TinyBase store, which lives in a page's IndexedDB. The page plans the
  * move; the background worker applies the plan.
  */
-import { planMigration, type MigrationResult, type OldStoreContent } from './migrate'
+import {
+	planMigration,
+	type MigrationResult,
+	type OldStoreContent,
+} from '@papaya/features/sessions/library/migrate'
 
 const SAVED_SESSIONS_KEY = 'sessions:saved'
 /** What the old background worker queued for a page to apply */

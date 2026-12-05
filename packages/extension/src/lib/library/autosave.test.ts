@@ -12,7 +12,7 @@ import {
 	type TickResult,
 } from './autosave'
 import { VERSION_KEY_PREFIX } from './blobs'
-import type { SessionContent } from './model'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
 import { INDEX_KEY, OLD_INDEX_KEY } from './persist'
 import { DEVICE_KEY, RUNTIME_KEY } from './state'
 import {
@@ -27,7 +27,7 @@ import {
 	markOpen,
 	referencedEntries,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 import { createLibraryWriter, type LibraryWriter } from './writer'
 
 const OWN_PAGE = 'chrome-extension://papaya-test/index.html#/panel'

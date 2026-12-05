@@ -10,8 +10,8 @@
  */
 import type { MergeableContent } from 'tinybase'
 import { currentSessionId } from './actions'
-import type { MigrationResult } from './migrate'
-import { makeCheckpoint, type SessionContent } from './model'
+import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
+import { makeCheckpoint, type SessionContent } from '@papaya/features/sessions/library/model'
 import {
 	applyMigration,
 	createLibrary,
@@ -21,9 +21,9 @@ import {
 	releaseEntries,
 	setLink,
 	type Library,
-} from './store'
+} from '@papaya/features/sessions/library/store'
 import { fromMergeable } from './persist'
-import { upgradeLibrary } from './upgrade'
+import { upgradeLibrary } from '@papaya/features/sessions/library/upgrade'
 
 export interface LibraryBackup {
 	/** Plain tables and values; backups made before Nov 29, 2026 hold the mergeable form */

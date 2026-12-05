@@ -11,7 +11,8 @@
 		"./*": "./src/*.ts"
 	},
 	"scripts": {
-		"typecheck": "vue-tsc --noEmit"
+		"typecheck": "vue-tsc --noEmit",
+		"test": "vitest run"
 	},
 	"peerDependencies": {
 		"vue": "3.5.17",
@@ -31,7 +32,9 @@
 		"vue-sonner": "^2.0.2"
 	},
 	"devDependencies": {
+		"@types/node": "^22.10.1",
 		"typescript": "^5.8.3",
+		"vitest": "^3.2.7",
 		"vue": "3.5.17",
 		"vue-router": "4.5.1",
 		"vue-tsc": "^3.0.1"

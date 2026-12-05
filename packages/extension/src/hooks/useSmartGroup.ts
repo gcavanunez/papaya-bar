@@ -8,7 +8,7 @@
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { pluralize } from '@/lib/format'
+import { pluralize } from '@papaya/features/format'
 import { OPENCODE_KEY, askOpencode, loadConnection, type OpencodeConnection } from '@/lib/opencode'
 import { groupWithTools } from '@/lib/opencodeTools'
 import {

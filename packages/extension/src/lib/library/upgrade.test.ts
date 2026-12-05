@@ -4,9 +4,13 @@ import { installFakeChrome } from '@/test/fakeChrome'
 import { sampleV1Store } from '@/test/libraryV1'
 import { sampleV2Entries, sampleV2Store, tabsOf } from '@/test/libraryV2'
 import { VERSION_KEY_PREFIX } from './blobs'
-import { INDEX_KEY, OLD_INDEX_KEY, fromMergeable, parseIndex } from './persist'
+import { INDEX_KEY, OLD_INDEX_KEY, fromMergeable, parseIndex, INDEX_COPY_PREFIX } from './persist'
 import { createLibraryClient } from './client'
-import { isOneGroup, makePreview, type SessionContent } from './model'
+import {
+	isOneGroup,
+	makePreview,
+	type SessionContent,
+} from '@papaya/features/sessions/library/model'
 import { openLibrary } from './runtime'
 import { DEVICE_KEY } from './state'
 import {
@@ -18,8 +22,8 @@ import {
 	listSessions,
 	referencedEntries,
 	type Library,
-} from './store'
-import { INDEX_COPY_PREFIX, UNKNOWN_SCHEMA_ERROR, upgradeLibrary } from './upgrade'
+} from '@papaya/features/sessions/library/store'
+import { UNKNOWN_SCHEMA_ERROR, upgradeLibrary } from '@papaya/features/sessions/library/upgrade'
 import libraryErrorCard from '@/components/LibraryError.vue?raw'
 import { createLibraryWriter } from './writer'
 

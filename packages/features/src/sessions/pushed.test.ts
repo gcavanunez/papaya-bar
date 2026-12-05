@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { SessionContent } from '@/lib/library/model'
+import type { SessionContent } from './library/model'
 import {
 	getCheckpointData,
 	getSession,
 	getSessionData,
 	listCheckpoints,
 	listSessions,
-} from '@/lib/library/store'
-import type { PushInfo } from './api'
+} from './library/store'
+import type { PushInfo } from '@papaya/protocol/promise'
 import { openPushedLibrary } from './pushed'
 
 const content = (...urls: string[]): SessionContent => ({

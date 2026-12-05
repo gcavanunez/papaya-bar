@@ -11,9 +11,9 @@ import {
 	XMarkIcon,
 } from '@heroicons/vue/16/solid'
 import type { Group, Tab, TabGroupBy, TabSection, WindowsMap } from '@/types'
-import { pluralize } from '@/lib/format'
+import { pluralize } from '@papaya/features/format'
 import { button } from '@papaya/ui/button'
-import TabFavicon from './TabFavicon.vue'
+import TabFavicon from '@papaya/features/TabFavicon.vue'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 
 defineProps<{

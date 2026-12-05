@@ -12,7 +12,7 @@ import {
 	XMarkIcon,
 } from '@heroicons/vue/16/solid'
 import type { Group, Tab, WindowsMap } from '@/types'
-import { pluralize } from '@/lib/format'
+import { pluralize } from '@papaya/features/format'
 import { button } from '@papaya/ui/button'
 import TabMoveToMenu from './TabMoveToMenu.vue'
 

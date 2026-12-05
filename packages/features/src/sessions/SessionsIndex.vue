@@ -24,25 +24,22 @@ import {
 	TrashIcon,
 } from '@heroicons/vue/16/solid'
 import { toast } from 'vue-sonner'
-import { useLibraryView } from '@/hooks/useLibraryView'
-import { useGlobalConfirm } from '@/hooks/useGlobalConfirm'
-import { pluralize, recencyBucket, timeAgo } from '@/lib/format'
-import { savedSessionToData, type OldSavedSession } from '@/lib/library/migrate'
-import { parsePreview, type SessionContent } from '@/lib/library/model'
-import type { SessionSummary } from '@/lib/library/store'
+import { useLibraryView } from './view'
+import { useGlobalConfirm } from '@papaya/ui/useGlobalConfirm'
+import { pluralize, recencyBucket, timeAgo } from '../format'
+import { savedSessionToData, type OldSavedSession } from './library/migrate'
+import { parsePreview, type SessionContent } from './library/model'
+import type { SessionSummary } from './library/store'
 import { button } from '@papaya/ui/button'
 import AppButton from '@papaya/ui/AppButton.vue'
 import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
 import AppMenuItems from '@papaya/ui/menu/AppMenuItems.vue'
-import BrowserSwitcher from '@/components/BrowserSwitcher.vue'
+import BrowserSwitcher from './BrowserSwitcher.vue'
 import EmptyState from '@papaya/ui/EmptyState.vue'
-import LibraryError from '@/components/LibraryError.vue'
-import LibraryMoveCard from '@/components/LibraryMoveCard.vue'
 import PageHeader from '@papaya/ui/PageHeader.vue'
-import PushedNotice from '@/components/PushedNotice.vue'
+import PushedNotice from './PushedNotice.vue'
 import SearchInput from '@papaya/ui/forms/SearchInput.vue'
-import TabFavicon from '@/components/TabFavicon.vue'
-import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
+import TabFavicon from '../TabFavicon.vue'
 
 const view = useLibraryView()
 const {
@@ -212,9 +209,9 @@ async function onFileChange(event: Event) {
 
 		<div class="mt-6 max-w-xl space-y-4 empty:hidden">
 			<template v-if="local">
-				<LibraryError />
-				<LibraryMoveCard />
-				<UnlinkedBanner />
+				<component :is="local.parts.LibraryError" />
+				<component :is="local.parts.LibraryMoveCard" />
+				<component :is="local.parts.UnlinkedBanner" />
 			</template>
 			<PushedNotice v-else-if="pushed" :pushed="pushed" />
 			<p

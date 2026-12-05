@@ -19,7 +19,7 @@ import {
 } from '@heroicons/vue/16/solid'
 import { Menu, MenuButton } from '@headlessui/vue'
 import { button } from '@papaya/ui/button'
-import { pluralize, timeAgo } from '@/lib/format'
+import { pluralize, timeAgo } from '@papaya/features/format'
 import { isOwnPage } from '@/lib/liveTabs'
 import { focusGroup } from '@/lib/tabGroups'
 import AppButton from '@papaya/ui/AppButton.vue'

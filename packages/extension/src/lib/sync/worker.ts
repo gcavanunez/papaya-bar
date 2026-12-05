@@ -11,7 +11,7 @@
  */
 import { INDEX_KEY, readIndex } from '@/lib/library/persist'
 import { DEVICE_KEY, chromeDevice } from '@/lib/library/state'
-import { SyncApiError, syncApi, type Fetch } from './api'
+import { SyncApiError, syncApi, type Fetch } from '@papaya/protocol/promise'
 import { pushLibrary, type PushOutcome } from './push'
 import {
 	SYNC_DEFAULTS,

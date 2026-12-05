@@ -4,7 +4,7 @@
  * people's browsers. Its entries come separately, as they are stored separately.
  */
 import { createMergeableStore } from 'tinybase'
-import type { SessionContent } from '@/lib/library/model'
+import type { SessionContent } from '@papaya/features/sessions/library/model'
 
 export function createV2Store() {
 	const store = createMergeableStore('papaya-library')

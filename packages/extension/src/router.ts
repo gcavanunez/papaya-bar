@@ -16,12 +16,12 @@ const routes: RouteRecordRaw[] = [
 				children: [
 					{
 						path: '',
-						component: () => import('@/views/SessionsIndex.vue'),
+						component: () => import('@papaya/features/sessions/SessionsIndex.vue'),
 						name: 'sessions',
 					},
 					{
 						path: ':uid',
-						component: () => import('@/views/SessionsShow.vue'),
+						component: () => import('@papaya/features/sessions/SessionsShow.vue'),
 						name: 'sessions.show',
 						props: true,
 					},

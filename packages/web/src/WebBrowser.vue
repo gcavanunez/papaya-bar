@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** One browser's sessions on the dashboard: its latest push, on the extension's own pages */
-import { provideLibraryView, pushedView } from '@/hooks/useLibraryView'
-import { openPushedLibrary } from '@/lib/sync/pushed'
+import { provideLibraryView, pushedView } from '@papaya/features/sessions/view'
+import { openPushedLibrary } from '@papaya/features/sessions/pushed'
 import { api, browserChoices, loadBrowsers } from './api'
 
 const props = defineProps<{ browser: string }>()

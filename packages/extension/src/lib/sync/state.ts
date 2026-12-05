@@ -3,7 +3,14 @@
  * pushed): which server this browser signed in to with what token, and how its last push
  * went. The background worker writes both; pages read them.
  */
-import { chromeState, type ChromeStateOptions, type StateStore } from '@/lib/library/state'
+import { chromeState, type ChromeStateOptions } from '@/lib/library/state'
+import { type StateStore } from '@papaya/features/sessions/library/state'
+
+/**
+ * Your papaya-sync's address, filled in on the Account page: VITE_PAPAYA_SYNC_URL when built
+ * (in packages/extension/.env.local, which git ignores), or nothing to fill in.
+ */
+export const DEFAULT_SERVER: string = import.meta.env.VITE_PAPAYA_SYNC_URL ?? ''
 
 export const CONNECTION_KEY = 'sync:connection'
 
