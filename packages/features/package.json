@@ -22,7 +22,7 @@
 		"@papaya/protocol": "workspace:*",
 		"@papaya/ui": "workspace:*",
 		"date-fns": "^4.1.0",
-		"tinybase": "^7.3.0",
+		"tinybase": "^10.1.0",
 		"vue-sonner": "^2.0.2"
 	},
 	"devDependencies": {

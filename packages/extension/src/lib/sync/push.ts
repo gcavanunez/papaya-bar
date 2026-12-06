@@ -13,7 +13,12 @@ import { readIndex } from '@/lib/library/persist'
 import { DEVICE_DEFAULTS, type DeviceState } from '@papaya/features/sessions/library/state'
 import { DEVICE_KEY } from '@/lib/library/state'
 import { createLibrary, referencedEntries } from '@papaya/features/sessions/library/store'
-import { SyncApiError, type PushInfo, type SyncApi } from '@papaya/protocol/promise'
+import {
+	SyncApiError,
+	type PushInfo,
+	type PushRequest,
+	type SyncApi,
+} from '@papaya/protocol/promise'
 
 /** Saved tabs in one upload, at most, as JSON: under the server's 8 MB with room to spare */
 export const UPLOAD_BATCH_BYTES = 4 * 1024 * 1024
@@ -120,7 +125,8 @@ export async function pushLibrary(api: SyncApi, last: Pushed): Promise<PushOutco
 			schemaVersion: Number(values.schemaVersion) || 0,
 			openSessionId: device.openSessionId,
 			entries: ids,
-			index: { tables, values },
+			// JSON, as everything a store holds is, though TinyBase's types allow any object
+			index: { tables, values } as PushRequest['index'],
 		})
 	let push: PushInfo
 	try {

@@ -1,0 +1,1381 @@
+{
+	"tinybase": "7.3.0",
+	"v1": {
+		"deletedVersion": "w1",
+		"stored": [
+			[
+				{
+					"sessions": [
+						{
+							"ctx-work": [
+								{
+									"description": [
+										"",
+										"P887jzK---4rbgA0",
+										4185843934
+									],
+									"color": [
+										"grey",
+										"P887jzK---5rbgA0",
+										332393532
+									],
+									"kind": [
+										"normal",
+										"P887jzK---6rbgA0",
+										583362107
+									],
+									"status": [
+										"open",
+										"P887jzK---7rbgA0",
+										2472945825
+									],
+									"createdAt": [
+										100,
+										"P887jzK---8rbgA0",
+										4164536365
+									],
+									"updatedAt": [
+										200,
+										"P887jzK---9rbgA0",
+										4175565399
+									],
+									"lastOpenedAt": [
+										300,
+										"P887jzK---ArbgA0",
+										616977666
+									],
+									"headVersionId": [
+										"w1",
+										"P887jzK---BrbgA0",
+										2245988532
+									],
+									"tabCount": [
+										0,
+										"P887jzL----rbgA0",
+										1056558030
+									],
+									"preview": [
+										"[]",
+										"P887jzL---0rbgA0",
+										3076535701
+									],
+									"origin": [
+										"context",
+										"P887jzL---1rbgA0",
+										2425867909
+									],
+									"originId": [
+										"",
+										"P887jzL---2rbgA0",
+										2060636835
+									],
+									"name": [
+										"Work",
+										"P887jzL---3rbgA0",
+										2610826807
+									]
+								},
+								"",
+								63327655
+							],
+							"ctx-trip": [
+								{
+									"description": [
+										"",
+										"P887jzL---4rbgA0",
+										614922881
+									],
+									"color": [
+										"blue",
+										"P887jzL---5rbgA0",
+										3872579220
+									],
+									"kind": [
+										"normal",
+										"P887jzL---6rbgA0",
+										1074711020
+									],
+									"status": [
+										"archived",
+										"P887jzL---7rbgA0",
+										2401911716
+									],
+									"createdAt": [
+										100,
+										"P887jzL---8rbgA0",
+										1277889074
+									],
+									"updatedAt": [
+										250,
+										"P887jzL---9rbgA0",
+										567821627
+									],
+									"lastOpenedAt": [
+										0,
+										"P887jzL---ArbgA0",
+										241081426
+									],
+									"headVersionId": [
+										"",
+										"P887jzL---BrbgA0",
+										2831421939
+									],
+									"tabCount": [
+										0,
+										"P887jzL---CrbgA0",
+										2800250956
+									],
+									"preview": [
+										"[]",
+										"P887jzL---DrbgA0",
+										34338993
+									],
+									"origin": [
+										"context",
+										"P887jzL---ErbgA0",
+										1318564289
+									],
+									"originId": [
+										"",
+										"P887jzL---FrbgA0",
+										1329294559
+									],
+									"name": [
+										"Trip",
+										"P887jzL---GrbgA0",
+										2393938025
+									]
+								},
+								"",
+								3956342087
+							],
+							"parked": [
+								{
+									"description": [
+										"",
+										"P887jzL---HrbgA0",
+										2838977933
+									],
+									"color": [
+										"grey",
+										"P887jzL---IrbgA0",
+										1714742047
+									],
+									"kind": [
+										"parked",
+										"P887jzL---JrbgA0",
+										1910673666
+									],
+									"status": [
+										"closed",
+										"P887jzL---KrbgA0",
+										514290158
+									],
+									"createdAt": [
+										100,
+										"P887jzL---LrbgA0",
+										1226609142
+									],
+									"updatedAt": [
+										200,
+										"P887jzL---MrbgA0",
+										2389371676
+									],
+									"lastOpenedAt": [
+										0,
+										"P887jzL---NrbgA0",
+										375917901
+									],
+									"headVersionId": [
+										"",
+										"P887jzL---OrbgA0",
+										3541894490
+									],
+									"tabCount": [
+										0,
+										"P887jzL---PrbgA0",
+										2525600367
+									],
+									"preview": [
+										"[]",
+										"P887jzL---QrbgA0",
+										2049768864
+									],
+									"origin": [
+										"context",
+										"P887jzL---RrbgA0",
+										197767942
+									],
+									"originId": [
+										"",
+										"P887jzL---SrbgA0",
+										2551534326
+									],
+									"name": [
+										"Parked",
+										"P887jzL---TrbgA0",
+										1860690936
+									]
+								},
+								"",
+								2022540496
+							],
+							"saved-a": [
+								{
+									"description": [
+										"",
+										"P887jzL---UrbgA0",
+										1404474268
+									],
+									"color": [
+										"grey",
+										"P887jzL---VrbgA0",
+										1912896392
+									],
+									"kind": [
+										"normal",
+										"P887jzL---WrbgA0",
+										3934758033
+									],
+									"status": [
+										"closed",
+										"P887jzL---XrbgA0",
+										3498658013
+									],
+									"createdAt": [
+										100,
+										"P887jzL---YrbgA0",
+										4369375
+									],
+									"updatedAt": [
+										200,
+										"P887jzL---ZrbgA0",
+										3816319347
+									],
+									"lastOpenedAt": [
+										0,
+										"P887jzL---_rbgA0",
+										1128556296
+									],
+									"headVersionId": [
+										"s1",
+										"P887jzL---arbgA0",
+										2972484788
+									],
+									"tabCount": [
+										1,
+										"P887jzL---brbgA0",
+										2525952228
+									],
+									"preview": [
+										"[]",
+										"P887jzL---crbgA0",
+										3117476006
+									],
+									"origin": [
+										"saved-session",
+										"P887jzL---drbgA0",
+										644326977
+									],
+									"originId": [
+										"",
+										"P887jzL---erbgA0",
+										2917589996
+									],
+									"name": [
+										"Saved",
+										"P887jzL---frbgA0",
+										2065836026
+									]
+								},
+								"",
+								513343862
+							],
+							"home": [
+								{
+									"description": [
+										"notes",
+										"P887jzL---grbgA0",
+										331310409
+									],
+									"color": [
+										"grey",
+										"P887jzL---hrbgA0",
+										3934523442
+									],
+									"kind": [
+										"home",
+										"P887jzL---irbgA0",
+										746361991
+									],
+									"status": [
+										"closed",
+										"P887jzL---jrbgA0",
+										2807928251
+									],
+									"createdAt": [
+										100,
+										"P887jzL---krbgA0",
+										1917546049
+									],
+									"updatedAt": [
+										200,
+										"P887jzL---lrbgA0",
+										4227368641
+									],
+									"lastOpenedAt": [
+										0,
+										"P887jzL---mrbgA0",
+										2023223054
+									],
+									"headVersionId": [
+										"",
+										"P887jzL---nrbgA0",
+										1556092615
+									],
+									"tabCount": [
+										0,
+										"P887jzL---orbgA0",
+										1016570008
+									],
+									"preview": [
+										"[]",
+										"P887jzL---prbgA0",
+										2151447381
+									],
+									"origin": [
+										"home",
+										"P887jzL---qrbgA0",
+										4277725647
+									],
+									"originId": [
+										"",
+										"P887jzL---rrbgA0",
+										3048475235
+									],
+									"name": [
+										"Home",
+										"P887jzL---srbgA0",
+										2823039777
+									]
+								},
+								"",
+								1935157637
+							]
+						},
+						"",
+						2470908262
+					],
+					"versions": [
+						{
+							"w1": [
+								{
+									"sessionId": [
+										null,
+										"P887jzM---MrbgA0",
+										3301006366
+									],
+									"createdAt": [
+										null,
+										"P887jzM---NrbgA0",
+										739779325
+									],
+									"reason": [
+										null,
+										"P887jzM---OrbgA0",
+										2321050984
+									],
+									"tabCount": [
+										null,
+										"P887jzM---PrbgA0",
+										4056611711
+									],
+									"windowCount": [
+										null,
+										"P887jzM---QrbgA0",
+										52967858
+									],
+									"groupCount": [
+										null,
+										"P887jzM---RrbgA0",
+										3646990961
+									]
+								},
+								"",
+								1513037477
+							],
+							"w0": [
+								{
+									"sessionId": [
+										"ctx-work",
+										"P887jzM----rbgA0",
+										3085401436
+									],
+									"createdAt": [
+										130,
+										"P887jzM---0rbgA0",
+										1106325114
+									],
+									"reason": [
+										"manual",
+										"P887jzM---1rbgA0",
+										611684235
+									],
+									"tabCount": [
+										0,
+										"P887jzM---2rbgA0",
+										2074560108
+									],
+									"windowCount": [
+										0,
+										"P887jzM---3rbgA0",
+										1304347953
+									],
+									"groupCount": [
+										0,
+										"P887jzM---4rbgA0",
+										1278644998
+									]
+								},
+								"",
+								1343637888
+							],
+							"s1": [
+								{
+									"sessionId": [
+										"saved-a",
+										"P887jzM---5rbgA0",
+										2102321878
+									],
+									"createdAt": [
+										120,
+										"P887jzM---6rbgA0",
+										2096533923
+									],
+									"reason": [
+										"migrated",
+										"P887jzM---7rbgA0",
+										3107672336
+									],
+									"tabCount": [
+										1,
+										"P887jzM---8rbgA0",
+										1986270767
+									],
+									"windowCount": [
+										1,
+										"P887jzM---9rbgA0",
+										3643033058
+									],
+									"groupCount": [
+										0,
+										"P887jzM---ArbgA0",
+										1135201391
+									]
+								},
+								"",
+								4095709076
+							]
+						},
+						"",
+						901834662
+					],
+					"stashed": [
+						{
+							"stash-1": [
+								{
+									"sessionId": [
+										"ctx-work",
+										"P887jzM---BrbgA0",
+										322472395
+									],
+									"name": [
+										"Docs",
+										"P887jzM---CrbgA0",
+										1756002000
+									],
+									"color": [
+										"blue",
+										"P887jzM---DrbgA0",
+										3760352916
+									],
+									"tabCount": [
+										2,
+										"P887jzM---ErbgA0",
+										1991479121
+									],
+									"createdAt": [
+										160,
+										"P887jzM---FrbgA0",
+										629488111
+									],
+									"preview": [
+										"[]",
+										"P887jzM---GrbgA0",
+										3627380431
+									]
+								},
+								"",
+								4161567999
+							]
+						},
+						"",
+						1656436365
+					]
+				},
+				"",
+				1035577645
+			],
+			[
+				{
+					"openSessionId": [
+						"ctx-work",
+						"P887jzM---HrbgA0",
+						447723445
+					],
+					"parkedSessionId": [
+						"parked",
+						"P887jzM---IrbgA0",
+						1360911116
+					],
+					"homeSessionId": [
+						"home",
+						"P887jzM---JrbgA0",
+						3624976649
+					],
+					"schemaVersion": [
+						1,
+						"P887jzM---KrbgA0",
+						2438421932
+					],
+					"migratedAt": [
+						90,
+						"P887jzM---LrbgA0",
+						3943521827
+					]
+				},
+				"",
+				3174952687
+			]
+		],
+		"content": [
+			{
+				"sessions": {
+					"ctx-work": {
+						"description": "",
+						"color": "grey",
+						"kind": "normal",
+						"status": "open",
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 300,
+						"headVersionId": "w1",
+						"tabCount": 0,
+						"preview": "[]",
+						"origin": "context",
+						"originId": "",
+						"name": "Work"
+					},
+					"ctx-trip": {
+						"description": "",
+						"color": "blue",
+						"kind": "normal",
+						"status": "archived",
+						"createdAt": 100,
+						"updatedAt": 250,
+						"lastOpenedAt": 0,
+						"headVersionId": "",
+						"tabCount": 0,
+						"preview": "[]",
+						"origin": "context",
+						"originId": "",
+						"name": "Trip"
+					},
+					"parked": {
+						"description": "",
+						"color": "grey",
+						"kind": "parked",
+						"status": "closed",
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 0,
+						"headVersionId": "",
+						"tabCount": 0,
+						"preview": "[]",
+						"origin": "context",
+						"originId": "",
+						"name": "Parked"
+					},
+					"saved-a": {
+						"description": "",
+						"color": "grey",
+						"kind": "normal",
+						"status": "closed",
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 0,
+						"headVersionId": "s1",
+						"tabCount": 1,
+						"preview": "[]",
+						"origin": "saved-session",
+						"originId": "",
+						"name": "Saved"
+					},
+					"home": {
+						"description": "notes",
+						"color": "grey",
+						"kind": "home",
+						"status": "closed",
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 0,
+						"headVersionId": "",
+						"tabCount": 0,
+						"preview": "[]",
+						"origin": "home",
+						"originId": "",
+						"name": "Home"
+					}
+				},
+				"versions": {
+					"w0": {
+						"sessionId": "ctx-work",
+						"createdAt": 130,
+						"reason": "manual",
+						"tabCount": 0,
+						"windowCount": 0,
+						"groupCount": 0
+					},
+					"s1": {
+						"sessionId": "saved-a",
+						"createdAt": 120,
+						"reason": "migrated",
+						"tabCount": 1,
+						"windowCount": 1,
+						"groupCount": 0
+					}
+				},
+				"stashed": {
+					"stash-1": {
+						"sessionId": "ctx-work",
+						"name": "Docs",
+						"color": "blue",
+						"tabCount": 2,
+						"createdAt": 160,
+						"preview": "[]"
+					}
+				}
+			},
+			{
+				"openSessionId": "ctx-work",
+				"parkedSessionId": "parked",
+				"homeSessionId": "home",
+				"schemaVersion": 1,
+				"migratedAt": 90
+			}
+		]
+	},
+	"v2": {
+		"deletedVersion": "w2",
+		"stored": [
+			[
+				{
+					"sessions": [
+						{
+							"work": [
+								{
+									"description": [
+										"",
+										"P887jzP----rbgA0",
+										2751110824
+									],
+									"color": [
+										"grey",
+										"P887jzP---0rbgA0",
+										2283094942
+									],
+									"kind": [
+										"normal",
+										"P887jzP---1rbgA0",
+										2404193231
+									],
+									"archivedAt": [
+										0,
+										"P887jzP---2rbgA0",
+										691384133
+									],
+									"createdAt": [
+										100,
+										"P887jzP---3rbgA0",
+										3629937869
+									],
+									"updatedAt": [
+										200,
+										"P887jzP---4rbgA0",
+										2479985325
+									],
+									"lastOpenedAt": [
+										300,
+										"P887jzP---5rbgA0",
+										3777477885
+									],
+									"headVersionId": [
+										"w2",
+										"P887jzP---6rbgA0",
+										2070275942
+									],
+									"tabCount": [
+										2,
+										"P887jzP---7rbgA0",
+										1151568566
+									],
+									"preview": [
+										"[]",
+										"P887jzP---8rbgA0",
+										406680153
+									],
+									"origin": [
+										"context",
+										"P887jzP---9rbgA0",
+										3081047881
+									],
+									"originId": [
+										"",
+										"P887jzP---ArbgA0",
+										3554673628
+									],
+									"name": [
+										"Work",
+										"P887jzP---BrbgA0",
+										2187612142
+									]
+								},
+								"",
+								1255843086
+							],
+							"trip": [
+								{
+									"description": [
+										"",
+										"P887jzP---CrbgA0",
+										2436487330
+									],
+									"color": [
+										"grey",
+										"P887jzP---DrbgA0",
+										4269103962
+									],
+									"kind": [
+										"normal",
+										"P887jzP---ErbgA0",
+										3476461171
+									],
+									"archivedAt": [
+										250,
+										"P887jzP---FrbgA0",
+										2099194224
+									],
+									"createdAt": [
+										100,
+										"P887jzP---GrbgA0",
+										1661610057
+									],
+									"updatedAt": [
+										200,
+										"P887jzP---HrbgA0",
+										2862690273
+									],
+									"lastOpenedAt": [
+										0,
+										"P887jzP---IrbgA0",
+										1246200350
+									],
+									"headVersionId": [
+										"t1",
+										"P887jzP---JrbgA0",
+										1570186752
+									],
+									"tabCount": [
+										1,
+										"P887jzP---KrbgA0",
+										1029872821
+									],
+									"preview": [
+										"[]",
+										"P887jzP---LrbgA0",
+										3822338301
+									],
+									"origin": [
+										"context",
+										"P887jzP---MrbgA0",
+										754408397
+									],
+									"originId": [
+										"",
+										"P887jzP---NrbgA0",
+										106248107
+									],
+									"name": [
+										"Trip",
+										"P887jzP---OrbgA0",
+										2850401141
+									]
+								},
+								"",
+								2211292916
+							],
+							"lost": [
+								{
+									"description": [
+										"",
+										"P887jzP---PrbgA0",
+										3412342673
+									],
+									"color": [
+										"grey",
+										"P887jzP---QrbgA0",
+										3444259691
+									],
+									"kind": [
+										"normal",
+										"P887jzP---RrbgA0",
+										2049513500
+									],
+									"archivedAt": [
+										0,
+										"P887jzP---SrbgA0",
+										1332665232
+									],
+									"createdAt": [
+										100,
+										"P887jzP---TrbgA0",
+										619227450
+									],
+									"updatedAt": [
+										200,
+										"P887jzP---UrbgA0",
+										3120637432
+									],
+									"lastOpenedAt": [
+										0,
+										"P887jzP---VrbgA0",
+										1592184945
+									],
+									"headVersionId": [
+										"l1",
+										"P887jzP---WrbgA0",
+										4279357329
+									],
+									"tabCount": [
+										3,
+										"P887jzP---XrbgA0",
+										2437384332
+									],
+									"preview": [
+										"[{\"favIconUrl\":\"\",\"url\":\"https://l.com\"}]",
+										"P887jzP---YrbgA0",
+										3785428114
+									],
+									"origin": [
+										"context",
+										"P887jzP---ZrbgA0",
+										1664729130
+									],
+									"originId": [
+										"",
+										"P887jzP---_rbgA0",
+										2198611246
+									],
+									"name": [
+										"Lost",
+										"P887jzP---arbgA0",
+										1260905538
+									]
+								},
+								"",
+								3141469998
+							],
+							"home": [
+								{
+									"description": [
+										"notes",
+										"P887jzP---brbgA0",
+										466863172
+									],
+									"color": [
+										"grey",
+										"P887jzP---crbgA0",
+										1220466413
+									],
+									"kind": [
+										"home",
+										"P887jzP---drbgA0",
+										3629986242
+									],
+									"archivedAt": [
+										0,
+										"P887jzP---erbgA0",
+										197129250
+									],
+									"createdAt": [
+										100,
+										"P887jzP---frbgA0",
+										2507928964
+									],
+									"updatedAt": [
+										200,
+										"P887jzP---grbgA0",
+										4029821406
+									],
+									"lastOpenedAt": [
+										0,
+										"P887jzP---hrbgA0",
+										2161857323
+									],
+									"headVersionId": [
+										"",
+										"P887jzP---irbgA0",
+										3745052836
+									],
+									"tabCount": [
+										0,
+										"P887jzP---jrbgA0",
+										3685951645
+									],
+									"preview": [
+										"[]",
+										"P887jzP---krbgA0",
+										1271582122
+									],
+									"origin": [
+										"home",
+										"P887jzP---lrbgA0",
+										2436048458
+									],
+									"originId": [
+										"",
+										"P887jzP---mrbgA0",
+										2505603048
+									],
+									"name": [
+										"Home",
+										"P887jzP---nrbgA0",
+										430011524
+									]
+								},
+								"",
+								1404848476
+							]
+						},
+						"",
+						651373066
+					],
+					"versions": [
+						{
+							"w2": [
+								{
+									"sessionId": [
+										null,
+										"P887jzQ---ZrbgA0",
+										2840606877
+									],
+									"createdAt": [
+										null,
+										"P887jzQ---_rbgA0",
+										2067003716
+									],
+									"reason": [
+										null,
+										"P887jzQ---arbgA0",
+										1467275846
+									],
+									"tabCount": [
+										null,
+										"P887jzQ---brbgA0",
+										85904997
+									],
+									"windowCount": [
+										null,
+										"P887jzQ---crbgA0",
+										487320464
+									],
+									"groupCount": [
+										null,
+										"P887jzQ---drbgA0",
+										1156460927
+									]
+								},
+								"",
+								4060184132
+							],
+							"w1": [
+								{
+									"sessionId": [
+										"work",
+										"P887jzP---urbgA0",
+										2983238185
+									],
+									"createdAt": [
+										150,
+										"P887jzP---vrbgA0",
+										1919127111
+									],
+									"reason": [
+										"manual",
+										"P887jzQ----rbgA0",
+										4041368659
+									],
+									"tabCount": [
+										1,
+										"P887jzQ---0rbgA0",
+										2632872747
+									],
+									"windowCount": [
+										1,
+										"P887jzQ---1rbgA0",
+										955545918
+									],
+									"groupCount": [
+										0,
+										"P887jzQ---2rbgA0",
+										329156704
+									]
+								},
+								"",
+								3228976240
+							],
+							"w0": [
+								{
+									"sessionId": [
+										"work",
+										"P887jzQ---3rbgA0",
+										1935223566
+									],
+									"createdAt": [
+										120,
+										"P887jzQ---4rbgA0",
+										2402492849
+									],
+									"reason": [
+										"migrated",
+										"P887jzQ---5rbgA0",
+										3751362658
+									],
+									"tabCount": [
+										1,
+										"P887jzQ---6rbgA0",
+										2076267945
+									],
+									"windowCount": [
+										1,
+										"P887jzQ---7rbgA0",
+										3383363908
+									],
+									"groupCount": [
+										0,
+										"P887jzQ---8rbgA0",
+										774240286
+									]
+								},
+								"",
+								1800527062
+							],
+							"t1": [
+								{
+									"sessionId": [
+										"trip",
+										"P887jzQ---9rbgA0",
+										1337643554
+									],
+									"createdAt": [
+										140,
+										"P887jzQ---ArbgA0",
+										2373188698
+									],
+									"reason": [
+										"close",
+										"P887jzQ---BrbgA0",
+										1649319092
+									],
+									"tabCount": [
+										1,
+										"P887jzQ---CrbgA0",
+										3640960344
+									],
+									"windowCount": [
+										1,
+										"P887jzQ---DrbgA0",
+										1717422919
+									],
+									"groupCount": [
+										0,
+										"P887jzQ---ErbgA0",
+										547649375
+									]
+								},
+								"",
+								1675269578
+							],
+							"l1": [
+								{
+									"sessionId": [
+										"lost",
+										"P887jzQ---FrbgA0",
+										1858261168
+									],
+									"createdAt": [
+										170,
+										"P887jzQ---GrbgA0",
+										3785053869
+									],
+									"reason": [
+										"switch",
+										"P887jzQ---HrbgA0",
+										4222731352
+									],
+									"tabCount": [
+										3,
+										"P887jzQ---IrbgA0",
+										563198572
+									],
+									"windowCount": [
+										1,
+										"P887jzQ---JrbgA0",
+										435600165
+									],
+									"groupCount": [
+										0,
+										"P887jzQ---KrbgA0",
+										2057332749
+									]
+								},
+								"",
+								1486778639
+							],
+							"l0": [
+								{
+									"sessionId": [
+										"lost",
+										"P887jzQ---LrbgA0",
+										1650188078
+									],
+									"createdAt": [
+										110,
+										"P887jzQ---MrbgA0",
+										1716346317
+									],
+									"reason": [
+										"edit",
+										"P887jzQ---NrbgA0",
+										2269433434
+									],
+									"tabCount": [
+										1,
+										"P887jzQ---OrbgA0",
+										3078920300
+									],
+									"windowCount": [
+										1,
+										"P887jzQ---PrbgA0",
+										3318369227
+									],
+									"groupCount": [
+										0,
+										"P887jzQ---QrbgA0",
+										317583747
+									]
+								},
+								"",
+								485626652
+							]
+						},
+						"",
+						3403110454
+					],
+					"stashed": [
+						{
+							"stash-1": [
+								{
+									"sessionId": [
+										"work",
+										"P887jzQ---RrbgA0",
+										168399707
+									],
+									"name": [
+										"Docs",
+										"P887jzQ---SrbgA0",
+										884006988
+									],
+									"color": [
+										"blue",
+										"P887jzQ---TrbgA0",
+										4274363400
+									],
+									"tabCount": [
+										1,
+										"P887jzQ---UrbgA0",
+										3287882570
+									],
+									"createdAt": [
+										160,
+										"P887jzQ---VrbgA0",
+										3826235139
+									],
+									"preview": [
+										"[]",
+										"P887jzQ---WrbgA0",
+										801097347
+									]
+								},
+								"",
+								2740075171
+							]
+						},
+						"",
+						1590600222
+					]
+				},
+				"",
+				1093325352
+			],
+			[
+				{
+					"schemaVersion": [
+						2,
+						"P887jzQ---XrbgA0",
+						304469076
+					],
+					"migratedAt": [
+						90,
+						"P887jzQ---YrbgA0",
+						2671462566
+					]
+				},
+				"",
+				868094238
+			]
+		],
+		"content": [
+			{
+				"sessions": {
+					"work": {
+						"description": "",
+						"color": "grey",
+						"kind": "normal",
+						"archivedAt": 0,
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 300,
+						"headVersionId": "w2",
+						"tabCount": 2,
+						"preview": "[]",
+						"origin": "context",
+						"originId": "",
+						"name": "Work"
+					},
+					"trip": {
+						"description": "",
+						"color": "grey",
+						"kind": "normal",
+						"archivedAt": 250,
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 0,
+						"headVersionId": "t1",
+						"tabCount": 1,
+						"preview": "[]",
+						"origin": "context",
+						"originId": "",
+						"name": "Trip"
+					},
+					"lost": {
+						"description": "",
+						"color": "grey",
+						"kind": "normal",
+						"archivedAt": 0,
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 0,
+						"headVersionId": "l1",
+						"tabCount": 3,
+						"preview": "[{\"favIconUrl\":\"\",\"url\":\"https://l.com\"}]",
+						"origin": "context",
+						"originId": "",
+						"name": "Lost"
+					},
+					"home": {
+						"description": "notes",
+						"color": "grey",
+						"kind": "home",
+						"archivedAt": 0,
+						"createdAt": 100,
+						"updatedAt": 200,
+						"lastOpenedAt": 0,
+						"headVersionId": "",
+						"tabCount": 0,
+						"preview": "[]",
+						"origin": "home",
+						"originId": "",
+						"name": "Home"
+					}
+				},
+				"versions": {
+					"w1": {
+						"sessionId": "work",
+						"createdAt": 150,
+						"reason": "manual",
+						"tabCount": 1,
+						"windowCount": 1,
+						"groupCount": 0
+					},
+					"w0": {
+						"sessionId": "work",
+						"createdAt": 120,
+						"reason": "migrated",
+						"tabCount": 1,
+						"windowCount": 1,
+						"groupCount": 0
+					},
+					"t1": {
+						"sessionId": "trip",
+						"createdAt": 140,
+						"reason": "close",
+						"tabCount": 1,
+						"windowCount": 1,
+						"groupCount": 0
+					},
+					"l1": {
+						"sessionId": "lost",
+						"createdAt": 170,
+						"reason": "switch",
+						"tabCount": 3,
+						"windowCount": 1,
+						"groupCount": 0
+					},
+					"l0": {
+						"sessionId": "lost",
+						"createdAt": 110,
+						"reason": "edit",
+						"tabCount": 1,
+						"windowCount": 1,
+						"groupCount": 0
+					}
+				},
+				"stashed": {
+					"stash-1": {
+						"sessionId": "work",
+						"name": "Docs",
+						"color": "blue",
+						"tabCount": 1,
+						"createdAt": 160,
+						"preview": "[]"
+					}
+				}
+			},
+			{
+				"schemaVersion": 2,
+				"migratedAt": 90
+			}
+		]
+	}
+}

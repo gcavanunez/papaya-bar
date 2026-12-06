@@ -29,7 +29,7 @@
 		"focus-visible": "^5.2.1",
 		"mini-svg-data-uri": "^1.4.4",
 		"posthtml-minify-classnames": "1.0.0-alpha.0",
-		"tinybase": "^7.3.0",
+		"tinybase": "^10.1.0",
 		"v-calendar": "3.1.2",
 		"vue": "3.5.17",
 		"vue-router": "4.5.1",
