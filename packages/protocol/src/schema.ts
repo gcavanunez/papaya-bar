@@ -74,6 +74,16 @@ export const Entries = Schema.Record(Schema.String, Schema.Json)
 
 export const ServerInfo = Schema.Struct({ service: Schema.String, version: Schema.String })
 
+/**
+ * Leave to open a browser's live library once: a WebSocket to `path` (on the same server),
+ * within a minute. Its own browser may write it; anyone else of yours only follows it.
+ */
+export const LiveTicket = Schema.Struct({
+	path: Schema.String,
+	writer: Schema.Boolean,
+	expires: Schema.String,
+})
+
 export const User = Schema.Struct({ email: Schema.String })
 export const Browser = Schema.Struct({ id: Schema.String, name: Schema.String })
 

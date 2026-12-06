@@ -177,7 +177,9 @@ async function onFileChange(event: Event) {
 			:title="pushed ? pushed.name : 'Sessions'"
 			:description="
 				pushed
-					? `Its sessions, as it pushed them. Pick one to see its tabs.`
+					? pushed.liveAt
+						? `Its sessions, as they are there now. Pick one to see its tabs.`
+						: `Its sessions, as it pushed them. Pick one to see its tabs.`
 					: `Everything you've worked on. Switch into any session; the one you leave is saved as you left it.`
 			"
 		>

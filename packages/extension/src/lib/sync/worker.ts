@@ -10,6 +10,7 @@
  * The plan is a chrome.alarms alarm, which wakes the worker when Chrome has stopped it.
  */
 import { INDEX_KEY, readIndex } from '@/lib/library/persist'
+import { createLiveWriter, type LiveWriter } from './live'
 import { DEVICE_KEY, chromeDevice } from '@/lib/library/state'
 import { SyncApiError, syncApi, type Fetch } from '@papaya/protocol/promise'
 import { pushLibrary, type PushOutcome } from './push'
@@ -75,7 +76,13 @@ export interface SyncCommands {
 }
 
 export function createSyncWorker(
-	options: { fetchImpl?: Fetch; now?: () => number; alarms?: Alarms } = {},
+	options: {
+		fetchImpl?: Fetch
+		now?: () => number
+		alarms?: Alarms
+		/** The live library (lib/sync/live.ts); none where there's no IndexedDB or WebSocket */
+		live?: LiveWriter | null
+	} = {},
 ) {
 	const now = options.now ?? Date.now
 	const alarms = (): Alarms => options.alarms ?? chrome.alarms
@@ -89,6 +96,21 @@ export function createSyncWorker(
 		return { connection, state, device }
 	}
 	const ready = () => (stores ??= open())
+	const live =
+		options.live !== undefined
+			? options.live
+			: typeof indexedDB !== 'undefined' && typeof WebSocket !== 'undefined'
+				? createLiveWriter({
+						connection: async () => {
+							const c = (await ready()).connection.get()
+							return c.token
+								? { server: c.server, token: c.token, browserId: c.browserId }
+								: null
+						},
+						fetchImpl: options.fetchImpl,
+						now,
+					})
+				: null
 	let running: Promise<PushResult> | null = null
 
 	/**
@@ -217,7 +239,9 @@ export function createSyncWorker(
 				})
 				await alarms().clear(PUSH_ALARM)
 			})
-			return push()
+			const pushed = await push()
+			live?.changed()
+			return pushed
 		},
 		pushNow: () => push(true),
 		async signOut() {
@@ -232,6 +256,7 @@ export function createSyncWorker(
 				await state.set({ ...SYNC_DEFAULTS })
 				await alarms().clear(PUSH_ALARM)
 			})
+			await live?.stop()
 		},
 		async newIdentity() {
 			const { connection, state, device } = await ready()
@@ -241,6 +266,7 @@ export function createSyncWorker(
 				await state.set({ ...SYNC_DEFAULTS })
 				await alarms().clear(PUSH_ALARM)
 			})
+			await live?.stop()
 		},
 	}
 
@@ -286,7 +312,16 @@ export function createSyncWorker(
 		area: string,
 	) => {
 		if (area !== 'local') return
-		if (INDEX_KEY in changes) void changed()
+		if (INDEX_KEY in changes) {
+			void changed()
+			live?.changed()
+		}
+		// Which session is open goes with the live library too
+		const opened = changes[DEVICE_KEY] as
+			| { oldValue?: { openSessionId?: unknown }; newValue?: { openSessionId?: unknown } }
+			| undefined
+		if (opened && opened.oldValue?.openSessionId !== opened.newValue?.openSessionId)
+			live?.changed()
 		// A rename: the browser's name goes with its next push
 		const device = changes[DEVICE_KEY]?.newValue as { browserName?: unknown } | undefined
 		if (typeof device?.browserName === 'string' && stores) {
@@ -318,6 +353,8 @@ export function createSyncWorker(
 				if (s.nextAt) await plan(Math.max(s.nextAt, now() + AT_START_MS))
 				else if (await behind()) await planAfterChange()
 			})
+			// What changed while the worker slept goes live
+			if (connection.get().token) live?.changed()
 		},
 		/** Chrome started: push soon, and try again what failed before */
 		async chromeStarted() {

@@ -5,6 +5,7 @@ import * as Accounts from './accounts'
 import { writePrivateJson } from './config'
 import * as Email from './email'
 import { makeHandler } from './http'
+import { LIVE_SOCKET_PATH, createLive } from './live'
 import type { WebAssets } from './web/assets'
 import * as Log from './log'
 import { allowedPeer, clientAddress, isTrustedProxy, parseRange, type Range } from './network'
@@ -73,9 +74,13 @@ export const run = (options: Options) =>
 		}
 		const policy = { remote: options.remote, proxies }
 		const services = yield* Layer.build(appLayer(options))
+		const live = yield* Effect.acquireRelease(
+			Effect.sync(() => createLive({ database: options.database, now: options.now })),
+			(live) => Effect.promise(() => live.destroy()),
+		)
 		const { handle } = yield* Effect.acquireRelease(
 			Effect.sync(() =>
-				makeHandler({ services, version: options.version, assets: options.assets }),
+				makeHandler({ services, version: options.version, assets: options.assets, live }),
 			),
 			(handler) => Effect.promise(() => handler.dispose()),
 		)
@@ -99,8 +104,12 @@ export const run = (options: Options) =>
 							const secure =
 								isTrustedProxy(peer, policy) &&
 								request.headers.get('x-forwarded-proto') === 'https'
+							// A live library's WebSocket, opened with a ticket from the API
+							if (new URL(request.url).pathname === LIVE_SOCKET_PATH)
+								return live.upgrade(request, server)
 							return handle(request, { client, secure })
 						},
+						websocket: live.websocket,
 					}),
 				catch: (error) =>
 					new CannotListen({

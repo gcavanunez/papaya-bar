@@ -1,8 +1,10 @@
 import { Api } from '@papaya/protocol/api'
+import { NotFound } from '@papaya/protocol/errors'
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
 import { currentCaller } from './access'
 import * as Accounts from './accounts'
+import type { Live } from './live'
 import * as Pushes from './pushes'
 
 export const serverHandlers = (version: string) =>
@@ -72,3 +74,24 @@ export const entriesHandlers = HttpApiBuilder.group(Api, 'entries', (handlers) =
 			)
 	}),
 )
+
+/** Leave to open a browser's live library: its own browser writes it, anyone else of yours follows */
+export const liveHandlers = (live: Live) =>
+	HttpApiBuilder.group(Api, 'live', (handlers) =>
+		Effect.gen(function* () {
+			const pushes = yield* Pushes.Service
+			return handlers.handle('live.ticket', ({ payload }) =>
+				Effect.gen(function* () {
+					const caller = yield* currentCaller
+					const browsers = yield* pushes.browsers(caller.userId, caller.browserId)
+					if (!browsers.some((browser) => browser.id === payload.browser))
+						return yield* new NotFound({ message: "That browser isn't one of yours" })
+					return live.issue({
+						userId: caller.userId,
+						browserId: payload.browser,
+						writer: caller.browserId === payload.browser,
+					})
+				}),
+			)
+		}),
+	)

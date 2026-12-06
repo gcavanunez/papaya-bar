@@ -8,6 +8,7 @@
  * the saved tabs it refers to always go together. If the library changes in the middle (an
  * autosave replaces a session's tabs, deleting the old entry), the push asks to start again.
  */
+import type { Content } from 'tinybase'
 import { VERSION_KEY_PREFIX } from '@/lib/library/blobs'
 import { readIndex } from '@/lib/library/persist'
 import { DEVICE_DEFAULTS, type DeviceState } from '@papaya/features/sessions/library/state'
@@ -93,6 +94,21 @@ async function uploadMissing(api: SyncApi, missing: ReadonlyArray<string>): Prom
 	return true
 }
 
+/**
+ * Upload the saved tabs an index refers to that the server hasn't got. Returns all their ids
+ * and how many went up, or null if some are no longer stored (the library changed meanwhile).
+ */
+export async function uploadReferenced(
+	api: SyncApi,
+	content: Content,
+): Promise<{ ids: string[]; uploaded: number } | null> {
+	const index = createLibrary()
+	index.store.setContent(structuredClone(content))
+	const ids = [...referencedEntries(index)].sort()
+	const { missing } = await api.missing(ids)
+	return (await uploadMissing(api, missing)) ? { ids, uploaded: missing.length } : null
+}
+
 export async function pushLibrary(api: SyncApi, last: Pushed): Promise<PushOutcome> {
 	const stored = await readIndex()
 	if (!stored) return { kind: 'nothing' }
@@ -109,12 +125,9 @@ export async function pushLibrary(api: SyncApi, last: Pushed): Promise<PushOutco
 		return { kind: 'unchanged' }
 
 	const [tables, values] = stored.content
-	const index = createLibrary()
-	index.store.setContent(structuredClone(stored.content))
-	const ids = [...referencedEntries(index)].sort()
-
-	const { missing } = await api.missing(ids)
-	if (!(await uploadMissing(api, missing))) return { kind: 'changed' }
+	const sent = await uploadReferenced(api, stored.content)
+	if (!sent) return { kind: 'changed' }
+	const { ids } = sent
 
 	const commit = () =>
 		api.commit({
@@ -144,6 +157,6 @@ export async function pushLibrary(api: SyncApi, last: Pushed): Promise<PushOutco
 		epoch: stored.epoch,
 		revision: stored.revision,
 		name: device.browserName,
-		uploaded: missing.length,
+		uploaded: sent.uploaded,
 	}
 }

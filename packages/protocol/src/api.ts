@@ -13,6 +13,7 @@ import {
 import {
 	BrowserInfo,
 	Caller,
+	LiveTicket,
 	CodeSent,
 	Entries,
 	PushInfo,
@@ -182,6 +183,24 @@ export const PushesGroup = HttpApiGroup.make('pushes')
 		),
 	)
 
+/**
+ * A browser's library, live: TinyBase's WebSocket sync of its index, each browser's at a path
+ * of its own on the server, kept in SQLite. Pushes are unchanged; this is the live view.
+ */
+export const LiveGroup = HttpApiGroup.make('live').add(
+	HttpApiEndpoint.post('live.ticket', '/api/live/ticket', {
+		payload: Schema.Struct({ browser: Schema.String }),
+		success: LiveTicket,
+		error: NotFound,
+	}).annotateMerge(
+		doc(
+			'live.ticket',
+			"Open a browser's live library",
+			"Returns where to open a WebSocket for it (TinyBase's sync protocol), once, within a minute. The browser itself may write its own; your other browsers and the dashboard only follow.",
+		),
+	),
+)
+
 /** Saved tabs (a session's or a checkpoint's), stored once per account by id */
 export const EntriesGroup = HttpApiGroup.make('entries')
 	.add(
@@ -225,6 +244,7 @@ export const Api = HttpApi.make('papaya-sync')
 	.add(BrowsersGroup)
 	.add(PushesGroup)
 	.add(EntriesGroup)
+	.add(LiveGroup)
 	.middleware(Authorization)
 	.middleware(SchemaErrorMiddleware)
 	.annotateMerge(
