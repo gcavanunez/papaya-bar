@@ -1,14 +1,6 @@
-import { createMergeableStore } from 'tinybase'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
-import {
-	INDEX_KEY,
-	followLibraryIndex,
-	fromMergeable,
-	parseIndex,
-	readIndex,
-	writeIndex,
-} from './persist'
+import { INDEX_KEY, followLibraryIndex, parseIndex, readIndex, writeIndex } from './persist'
 import {
 	createLibrary,
 	createSession,
@@ -140,44 +132,5 @@ describe("a page's copy", () => {
 		await writeIndex(worker.store, 'e1', 1)
 		await settle()
 		expect(page.names()).toEqual([])
-	})
-})
-
-describe('the mergeable index of schemas 1 to 4', () => {
-	/** A mergeable index as chrome.storage kept it: JSON, so each deletion mark is null */
-	function storedMergeable(build: (store: ReturnType<typeof createMergeableStore>) => void) {
-		const store = createMergeableStore('papaya-library')
-		build(store)
-		return JSON.parse(JSON.stringify(store.getMergeableContent())) as unknown
-	}
-
-	it('converts to what it held, without its deletions', () => {
-		const stored = storedMergeable((store) => {
-			store.setRow('sessions', 'keep', { name: 'Keep', updatedAt: 2 })
-			store.setRow('sessions', 'gone', { name: 'Gone', updatedAt: 1 })
-			store.delRow('sessions', 'gone')
-			store.setCell('sessions', 'keep', 'description', 'notes')
-			store.delCell('sessions', 'keep', 'description')
-			store.setValue('schemaVersion', 4)
-		})
-		expect(fromMergeable(stored)).toEqual([
-			{ sessions: { keep: { name: 'Keep', updatedAt: 2 } } },
-			{ schemaVersion: 4 },
-		])
-	})
-
-	it('keeps tables and cells no schema declares, for the upgrade to move', () => {
-		const stored = storedMergeable((store) => {
-			store.setRow('stashed', 's1', { name: 'Reading', oldCell: true })
-		})
-		expect(fromMergeable(stored)?.[0]).toEqual({
-			stashed: { s1: { name: 'Reading', oldCell: true } },
-		})
-	})
-
-	it('is not a plain index, and a plain index is not it', () => {
-		const stored = storedMergeable((store) => store.setValue('schemaVersion', 4))
-		expect(parseIndex(stored)).toBeUndefined()
-		expect(fromMergeable({ epoch: 'e1', revision: 1, tables: {}, values: {} })).toBeUndefined()
 	})
 })

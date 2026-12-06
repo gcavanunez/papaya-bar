@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
-import { sampleV2Entries, sampleV2Store, tabsOf } from '@/test/libraryV2'
-import { storedLibrary } from '@/test/storedLibrary'
+import { storedLibrary, tabsOf } from '@/test/storedLibrary'
 import { captureOpen, putAway } from './actions'
 import {
 	MAX_WAIT_MS,
@@ -13,8 +12,8 @@ import {
 } from './autosave'
 import { VERSION_KEY_PREFIX } from './blobs'
 import type { SessionContent } from '@papaya/features/sessions/library/model'
-import { INDEX_KEY, OLD_INDEX_KEY } from './persist'
-import { DEVICE_KEY, RUNTIME_KEY } from './state'
+import { INDEX_KEY } from './persist'
+import { RUNTIME_KEY } from './state'
 import {
 	createSession,
 	getCheckpointData,
@@ -23,7 +22,6 @@ import {
 	getSession,
 	getSessionData,
 	listCheckpoints,
-	listSessions,
 	markOpen,
 	referencedEntries,
 	type Library,
@@ -88,15 +86,11 @@ async function expectStoredIndexWhole() {
 		expect(fake.storage.has(VERSION_KEY_PREFIX + id), id).toBe(true)
 }
 
-/**
- * A moved-in library with Trip open, its tabs in a window and saved as they are, and
- * the worker's first tick done
- */
+/** A library with Trip open, its tabs in a window and saved as they are, and the worker's first tick done */
 async function tripIsOpen() {
 	await fake.seedWindow([OWN_PAGE, ...TRIP])
 	await startWorker()
 	const id = await writer.enqueue(async (library) => {
-		library.store.setValues({ schemaVersion: 4, migratedAt: 1 })
 		const s = await createSession(library, { name: 'Trip' }, await captureOpen(), 1)
 		await markOpen(library, s, 1)
 		return s
@@ -151,24 +145,14 @@ describe('autosave', () => {
 		expect(await contentOf(trip)).toEqual(TRIP)
 	})
 
-	it('does nothing until the library is moved in', async () => {
+	it('starts a new library the first time, and saves what is open into Home', async () => {
 		await fake.seedWindow([OWN_PAGE, 'https://a.com'])
-		expect(await startWorker()).toBe('not-moved-in')
-		await openTab('https://b.com')
-		await wait(QUIET_MS)
-		// Only this browser's id and name, made when the library first opens
-		expect(writes).toEqual([DEVICE_KEY])
-	})
-
-	it('saves into Home when no session is open', async () => {
-		await fake.seedWindow([OWN_PAGE, 'https://a.com'])
-		await startWorker()
-		await writer.enqueue(async (library) => {
-			library.store.setValues({ schemaVersion: 4, migratedAt: 1 })
-		})
-		expect(await autosave.tick()).toBe('saved')
+		expect(await startWorker()).toBe('saved')
+		expect(storedLibrary(fake.storage).store.getValue('schemaVersion')).toBe(4)
 		expect(getOpenSessionId(await lib())).toBe('')
 		expect(await contentOf('home')).toEqual(['https://a.com'])
+		await expectStoredIndexWhole()
+		expect(await autosave.tick()).toBe('unchanged')
 	})
 
 	it('a tick that changes nothing writes nothing to storage', async () => {
@@ -278,7 +262,6 @@ describe('autosave', () => {
 			active: false,
 		})
 		const trip = await writer.enqueue(async (library) => {
-			library.store.setValues({ schemaVersion: 4, migratedAt: 1 })
 			const saved: SessionContent = {
 				...(await captureOpen()),
 				tabs: (await captureOpen()).tabs.map((t, i) => ({
@@ -440,7 +423,6 @@ describe('an empty window never overwrites a session', () => {
 		await fake.seedWindow([OWN_PAGE, ...SIX])
 		await startWorker()
 		const id = await writer.enqueue(async (library) => {
-			library.store.setValues({ schemaVersion: 4, migratedAt: 1 })
 			const s = await createSession(library, { name: 'Six' }, tabsOf(...SIX), 1)
 			await markOpen(library, s, 1)
 			return s
@@ -524,55 +506,6 @@ describe('a worker Chrome stopped and started again', () => {
 		stopWorker()
 		expect(await startWorker()).toBe('unlinked')
 		expect(await contentOf(trip)).toEqual(TRIP)
-	})
-})
-
-describe('the first save after the upgrade', () => {
-	/** A schema 2 library as stored, with Work open on this device */
-	function storeV2() {
-		fake.storage.set(OLD_INDEX_KEY, structuredClone(sampleV2Store().getMergeableContent()))
-		fake.storage.set(DEVICE_KEY, { openSessionId: 'work' })
-		for (const [id, data] of Object.entries(sampleV2Entries()))
-			fake.storage.set(VERSION_KEY_PREFIX + id, JSON.stringify(data))
-	}
-
-	it('takes what is open as the session, keeping its last saved state', async () => {
-		storeV2()
-		// A week of work since the last switch: little of the saved state is still open
-		await fake.seedWindow([
-			OWN_PAGE,
-			'https://jira.com',
-			'https://new-1.com',
-			'https://new-2.com',
-		])
-		expect(await startWorker()).toBe('saved')
-		const library = await lib()
-		expect(await contentOf('work')).toEqual([
-			'https://jira.com',
-			'https://new-1.com',
-			'https://new-2.com',
-		])
-		const [kept] = listCheckpoints(library, 'work')
-		expect(kept).toMatchObject({ id: 'w2', reason: 'upgrade' })
-		expect(urlsOf(await getCheckpointData(library, 'w2'))).toEqual([
-			'https://jira.com',
-			'https://docs.com',
-		])
-		expect(library.device.get().adoptLive).toBe(false)
-		// Once: from now on the usual rules
-		writes = []
-		expect(await autosave.tick()).toBe('unchanged')
-		expect(writes).toEqual([])
-		await expectStoredIndexWhole()
-	})
-
-	it('never takes an empty window as the session', async () => {
-		storeV2()
-		await fake.seedWindow(['chrome://newtab/'])
-		expect(await startWorker()).toBe('unlinked')
-		expect(await contentOf('work')).toEqual(['https://jira.com', 'https://docs.com'])
-		expect(listSessions(await lib()).find((s) => s.id === 'work')?.contentId).toBe('w2')
-		expect((await lib()).device.get().adoptLive).toBe(false)
 	})
 })
 

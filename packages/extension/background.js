@@ -1,10 +1,5 @@
 import { cycleGroup, focusGroup, listOpenGroups } from './src/lib/tabGroups'
-import {
-	HOME_ID,
-	getOpenSessionId,
-	isMigrated,
-	listSessions,
-} from '@papaya/features/sessions/library/store'
+import { HOME_ID, getOpenSessionId, listSessions } from '@papaya/features/sessions/library/store'
 import { createAutosaver } from './src/lib/library/autosave'
 import { createLibraryWriter } from './src/lib/library/writer'
 import { createSyncWorker } from './src/lib/sync/worker'
@@ -104,21 +99,18 @@ async function paletteGetModel() {
 		color: g.color,
 		tabCount: g.tabIds.length,
 	}))
-	const migrated = isMigrated(lib)
 	const openSessionId = getOpenSessionId(lib)
-	const sessions = migrated
-		? listSessions(lib)
-				.filter((s) => s.status !== 'archived')
-				.map((s) => ({
-					id: s.id,
-					name: s.name,
-					color: s.color,
-					tabCount: s.tabCount,
-					open: s.id === openSessionId,
-					home: s.id === HOME_ID,
-				}))
-		: []
-	return { groups, migrated, sessions, openTabs }
+	const sessions = listSessions(lib)
+		.filter((s) => s.status !== 'archived')
+		.map((s) => ({
+			id: s.id,
+			name: s.name,
+			color: s.color,
+			tabCount: s.tabCount,
+			open: s.id === openSessionId,
+			home: s.id === HOME_ID,
+		}))
+	return { groups, sessions, openTabs }
 }
 
 /** Tabs saved in closed sessions that match a search (contents load once, then cache) */

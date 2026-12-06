@@ -1,37 +1,44 @@
 /**
- * The library model: one kind of thing, a Session, replaces both saved sessions and
- * contexts. A session's content is a full copy of its windows, groups and tabs, and
- * its checkpoints are older copies it can go back to.
+ * The library model: sessions, each with its content (a full copy of its windows, groups
+ * and tabs) and its checkpoints, older copies it can go back to.
  *
- * Plain data only, so the migration and its dry run work without Chrome or a store.
+ * Plain data only, so it works without Chrome or a store.
  */
 import { getHostname } from '../../format'
 
 /** Derived, never stored: open on this device, archived, or closed */
 export type SessionStatus = 'open' | 'closed' | 'archived'
 export type SessionKind = 'home' | 'normal'
-/** Why a version was saved, in schema 2 and in the move-in from the old stores */
-export type VersionReason = 'switch' | 'close' | 'manual' | 'restore' | 'edit' | 'park' | 'migrated'
 /**
- * Why a checkpoint was made. Versions that became checkpoints keep their old reason;
- * `autosave` (an autosave or a switch kept the state it replaced), `moved` (tabs moved
- * in), `keep-open` (before "Keep what's open"), `upgrade` (the first save after the
- * upgrade to checkpoints) and `import` (a backup merged over it) are new.
+ * Why a checkpoint was made: `autosave` (an autosave kept the state it replaced), `switch`
+ * (switching away did), `manual` (made by hand), `restore` (before an older state was
+ * restored), `edit`, `moved` (tabs moved in), `keep-open` (before "Keep what's open") or
+ * `import` (a backup merged over it). Checkpoints made before schema 4 may also say `close`,
+ * `park`, `migrated` or `upgrade`.
  */
 export type CheckpointReason =
-	| VersionReason
 	| 'autosave'
+	| 'switch'
+	| 'manual'
+	| 'restore'
+	| 'edit'
 	| 'moved'
 	| 'keep-open'
-	| 'upgrade'
 	| 'import'
+	| 'close'
+	| 'park'
+	| 'migrated'
+	| 'upgrade'
 /**
  * When writing a session's content makes the content it replaces a checkpoint:
  * `routine` when the newest checkpoint is over an hour old, `careful` unless one was made
  * in the last 5 minutes, `always`, or `never`
  */
 export type ContentMode = 'routine' | 'careful' | 'always' | 'never'
-/** Where a migrated session came from; `stashed-group` is a group stashed before schema 4 */
+/**
+ * Where a session came from, for those made before schema 4: Home, or what it was moved in
+ * from (a context, a saved session, a synced session, a stashed group). Others have none.
+ */
 export type SessionOrigin =
 	| 'home'
 	| 'context'
@@ -49,7 +56,7 @@ export interface LibrarySession {
 	archivedAt: number
 	createdAt: number
 	updatedAt: number
-	/** 0 when never opened since the migration */
+	/** 0 when never opened */
 	lastOpenedAt: number
 	/** Its content's entry, or '' for a session with no tabs (Home, a fresh session) */
 	contentId: string
@@ -57,21 +64,9 @@ export interface LibrarySession {
 	tabCount: number
 	/** JSON of up to four { favIconUrl, url } from its content, for list previews */
 	preview: string
-	origin: SessionOrigin
+	origin: SessionOrigin | ''
 	/** The old context id, saved-session key, synced session id or stash id */
 	originId: string
-}
-
-/**
- * A session row as schema 1 stored it, with its status, the Parked kind and its newest
- * version. Old indexes and backups hold these, and the move-in from the old stores still
- * plans them.
- */
-export interface LibrarySessionV1
-	extends Omit<LibrarySession, 'kind' | 'archivedAt' | 'contentId'> {
-	kind: SessionKind | 'parked'
-	status: SessionStatus
-	headVersionId: string
 }
 
 /** An older content a session can go back to; its row id is its entry's id */
@@ -83,18 +78,6 @@ export interface LibraryCheckpoint {
 	tabCount: number
 	windowCount: number
 	groupCount: number
-}
-
-/** A version as schema 2 and the move-in from the old stores keep it */
-export interface LibraryVersion {
-	sessionId: string
-	createdAt: number
-	reason: VersionReason
-	tabCount: number
-	windowCount: number
-	groupCount: number
-	/** JSON of SessionContent. Versions never change, so they're stored whole. */
-	data: string
 }
 
 export interface SavedTab {
@@ -181,32 +164,6 @@ export function parsePreview(preview: string | undefined): { favIconUrl: string;
 	}
 }
 
-/** Newest first */
-export function sortVersions<T extends { createdAt: number }>(versions: T[]): T[] {
-	return [...versions].sort((a, b) => b.createdAt - a.createdAt)
-}
-
-export function makeVersion(
-	sessionId: string,
-	data: SessionContent,
-	reason: VersionReason,
-	createdAt: number,
-): LibraryVersion {
-	return {
-		sessionId,
-		createdAt,
-		reason,
-		tabCount: data.tabs.length,
-		windowCount: new Set(data.tabs.map((t) => t.windowId)).size,
-		groupCount: data.groups.length,
-		data: JSON.stringify(data),
-	}
-}
-
-export function parseVersion(version: Pick<LibraryVersion, 'data'>): SessionContent {
-	return JSON.parse(version.data) as SessionContent
-}
-
 export const emptyContent = (): SessionContent => ({ tabs: [], groups: [], windows: [] })
 
 export function makeCheckpoint(
@@ -215,13 +172,14 @@ export function makeCheckpoint(
 	reason: CheckpointReason,
 	createdAt: number,
 ): LibraryCheckpoint {
-	const { data: _json, ...meta } = makeVersion(
+	return {
 		sessionId,
-		data,
-		reason as VersionReason,
 		createdAt,
-	)
-	return { ...meta, reason }
+		reason,
+		tabCount: data.tabs.length,
+		windowCount: new Set(data.tabs.map((t) => t.windowId)).size,
+		groupCount: data.groups.length,
+	}
 }
 
 /** Contents are compared as stored, so an unchanged capture never writes a new entry */

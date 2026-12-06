@@ -1,10 +1,9 @@
+import { createMergeableStore } from 'tinybase'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
-import { sampleV1Store } from '@/test/libraryV1'
-import { sampleV2Entries, sampleV2Store } from '@/test/libraryV2'
 import { exportLibrary, importLibrary, type LibraryBackup } from './backup'
-import { planMigration } from '@papaya/features/sessions/library/migrate'
 import type { SessionContent } from '@papaya/features/sessions/library/model'
+import { OLD_SCHEMA_ERROR } from '@papaya/features/sessions/library/upgrade'
 import {
 	createLibrary,
 	createSession,
@@ -18,6 +17,7 @@ import {
 	markOpen,
 	referencedEntries,
 	setContent,
+	startLibrary,
 	type Library,
 } from '@papaya/features/sessions/library/store'
 
@@ -36,6 +36,7 @@ const data = (...urls: string[]): SessionContent => ({
 
 async function sample() {
 	const lib = createLibrary()
+	startLibrary(lib, 1)
 	const trip = await createSession(lib, { name: 'Trip' }, data('https://flights.com'), 1)
 	await setContent(lib, trip, data('https://flights.com', 'https://hotel.com'), 'always', {
 		now: 2,
@@ -166,45 +167,6 @@ describe('library backups', () => {
 		await expectOwned(lib)
 	})
 
-	it('imports a backup written before the open session was per device', async () => {
-		const v1 = sampleV1Store()
-		const backup: LibraryBackup = {
-			index: v1.getMergeableContent(),
-			versions: {
-				w1: data('https://jira.com'),
-				s1: data('https://saved.com'),
-				'stash-1': data('https://docs.com'),
-			},
-		}
-		const lib = createLibrary()
-		const mine = await createSession(lib, { name: 'Mine' })
-		await markOpen(lib, mine)
-		await importLibrary(lib, JSON.parse(JSON.stringify(backup)), 'merge')
-		expect(getOpenSessionId(lib)).toBe(mine)
-		expect(listSessions(lib, { status: 'open' }).map((s) => s.name)).toEqual(['Mine'])
-		expect(getSession(lib, 'ctx-trip')).toMatchObject({ status: 'archived', archivedAt: 250 })
-		expect(getSession(lib, 'parked')?.kind).toBe('normal')
-		expect(lib.store.getRow('sessions', 'ctx-work')).not.toHaveProperty('status')
-		expect(lib.store.getValues()).toEqual({ schemaVersion: 4, migratedAt: 90 })
-		// Its stashed group is a session of its own now
-		expect(lib.store.getTable('stashed')).toEqual({})
-		expect(getSession(lib, 'stash-1')).toMatchObject({
-			name: 'Docs',
-			color: 'blue',
-			status: 'closed',
-			description: 'Was a stashed group in Work',
-		})
-		expect(getSession(lib, 'ctx-work')?.contentId).toBe('w1')
-		// w0's entry was not in this backup: nothing points at it
-		expect(listCheckpoints(lib, 'ctx-work')).toEqual([])
-		expect((await getSessionData(lib, 'saved-a'))?.tabs[0].url).toBe('https://saved.com')
-
-		const fresh = createLibrary()
-		await importLibrary(fresh, backup, 'replace')
-		expect(getOpenSessionId(fresh)).toBe('')
-		expect(listSessions(fresh)).toHaveLength(6)
-	})
-
 	it('a backup missing some entries imports nothing that points at them', async () => {
 		const { lib, trip, work } = await sample()
 		const backup = await exportLibrary(lib)
@@ -219,55 +181,28 @@ describe('library backups', () => {
 		await expectOwned(fresh)
 	})
 
-	it('imports a backup written at schema 2 through the upgrade', async () => {
-		const backup: LibraryBackup = JSON.parse(
-			JSON.stringify({
-				index: sampleV2Store().getMergeableContent(),
-				versions: sampleV2Entries(),
-			}),
-		)
-		const lib = createLibrary()
-		const mine = await createSession(lib, { name: 'Mine' }, data('https://x.com'))
-		await markOpen(lib, mine)
-		const summary = await importLibrary(lib, backup, 'merge')
-		// Its stashed group came in as a fifth session
-		expect(summary).toEqual({ sessions: 5, checkpoints: 3 })
-		expect(getOpenSessionId(lib)).toBe(mine)
-		expect(lib.store.getValue('schemaVersion')).toBe(4)
-		expect(getSession(lib, 'work')?.contentId).toBe('w2')
-		expect(listCheckpoints(lib, 'work').map((c) => c.id)).toEqual(['w1', 'w0'])
-		expect(getSession(lib, 'lost')).toMatchObject({ contentId: '', tabCount: 0 })
-		expect((await getSessionData(lib, 'trip'))?.tabs[0].url).toBe('https://flights.com')
-		expect(lib.store.getTable('versions')).toEqual({})
-		await expectOwned(lib)
-	})
-
-	it('imports an old-format backup through the migration', async () => {
-		const result = planMigration({
-			store: undefined,
-			savedSessions: [
-				[
-					'08:35 am 09/24/2022',
-					{ title: 'Old', tabs: [{ url: 'https://a.com', windowId: 1 }] },
-				],
-			],
-		})
-		const lib = createLibrary()
-		await importLibrary(lib, result, 'replace')
-		expect(
-			listSessions(lib)
-				.map((s) => s.name)
-				.sort(),
-		).toEqual(['Home', 'Old'])
-		expect(lib.store.getValue('migratedAt')).toBeGreaterThan(0)
-		expect(lib.store.getValue('schemaVersion')).toBe(4)
-		expect(
-			(await getSessionData(lib, listSessions(lib).find((s) => s.name === 'Old')!.id))?.tabs,
-		).toHaveLength(1)
-		// The plan's open session (Home) is not adopted by an import
-		expect(getOpenSessionId(lib)).toBe('')
-		expect(lib.store.getRow('sessions', 'home')).not.toHaveProperty('status')
-		expect(lib.device.get().adoptLive).toBe(false)
-		await expectOwned(lib)
+	it('refuses a backup from before schema 4, having changed nothing', async () => {
+		const { lib } = await sample()
+		const before = lib.store.getContent()
+		const ids = (await lib.blobs.ids()).sort()
+		const mergeable = createMergeableStore()
+		mergeable.setRow('sessions', 'old', { name: 'Old' })
+		const old: LibraryBackup[] = [
+			// Made before Nov 29, 2026: the index as a mergeable store
+			{ index: JSON.parse(JSON.stringify(mergeable.getMergeableContent())), versions: {} },
+			{
+				index: {
+					tables: { sessions: { old: { name: 'Old' } } },
+					values: { schemaVersion: 2 },
+				},
+				versions: {},
+			},
+		]
+		for (const backup of old) {
+			await expect(importLibrary(lib, backup, 'merge')).rejects.toThrow(OLD_SCHEMA_ERROR)
+			await expect(importLibrary(lib, backup, 'replace')).rejects.toThrow(OLD_SCHEMA_ERROR)
+		}
+		expect(lib.store.getContent()).toEqual(before)
+		expect((await lib.blobs.ids()).sort()).toEqual(ids)
 	})
 })

@@ -7,6 +7,7 @@ import {
 	listCheckpoints,
 	listSessions,
 } from './library/store'
+import { UNKNOWN_SCHEMA_ERROR } from './library/upgrade'
 import type { PushInfo } from '@papaya/protocol/promise'
 import { openPushedLibrary } from './pushed'
 
@@ -39,7 +40,7 @@ const push: PushInfo = {
 	bytes: 100,
 }
 
-function fakeServer() {
+function fakeServer(schemaVersion = 4) {
 	const entries: Record<string, SessionContent> = {
 		'c-trip': content('https://flights.example', 'https://hotel.example'),
 		'c-home': content('https://news.example'),
@@ -78,7 +79,7 @@ function fakeServer() {
 								},
 							},
 						},
-						values: { schemaVersion: 4 },
+						values: { schemaVersion },
 					},
 				}
 			},
@@ -122,6 +123,11 @@ describe("another browser's library, as it pushed it", () => {
 		expect(server.asked).toEqual([['c-trip']])
 		expect((await getCheckpointData(lib, 'k-trip'))?.tabs).toHaveLength(1)
 		expect(server.asked).toEqual([['c-trip'], ['k-trip']])
+	})
+
+	it('is refused when a newer Papaya pushed it', async () => {
+		const { api } = fakeServer(5)
+		await expect(openPushedLibrary(api, 'psh_2')).rejects.toThrow(UNKNOWN_SCHEMA_ERROR)
 	})
 
 	it('cannot be changed', async () => {

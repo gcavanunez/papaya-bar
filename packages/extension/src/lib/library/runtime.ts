@@ -5,21 +5,15 @@
 import type { Store } from 'tinybase'
 import { chromeBlobs } from './blobs'
 import { ensureIdentity } from './identity'
-import {
-	OLD_INDEX_KEY,
-	followLibraryIndex,
-	fromMergeable,
-	readIndex,
-	writeIndex,
-	keepIndexCopy,
-} from './persist'
+import { OLD_INDEX_KEY, followLibraryIndex, readIndex, writeIndex, keepIndexCopy } from './persist'
 import { chromeDevice, chromeRuntime } from './state'
 import {
 	createLibrary,
 	releaseEntries,
+	startLibrary,
 	type Library,
 } from '@papaya/features/sessions/library/store'
-import { upgradeLibrary } from '@papaya/features/sessions/library/upgrade'
+import { OLD_SCHEMA_ERROR, upgradeLibrary } from '@papaya/features/sessions/library/upgrade'
 
 export interface WriterLibrary {
 	lib: Library
@@ -33,14 +27,16 @@ export interface WriterLibrary {
 
 /**
  * The worker's library, brought up to the current schema before anything reads it, and
- * stored before this resolves if that changed it. An index still in the mergeable form of
- * schemas 1 to 4 is converted, and stored in the plain form; the old one stays as it was.
- * If the upgrade fails, or what it changed can't be stored, this rejects having stored
- * nothing, so new code never runs on an index it could not upgrade; opening again tries
- * again.
+ * stored before this resolves if that changed it. With nothing stored, a new library is
+ * started and stored. If the upgrade fails, or what it changed can't be stored, this
+ * rejects having stored nothing, so new code never runs on an index it could not upgrade;
+ * opening again tries again.
  */
 export async function openLibrary(): Promise<WriterLibrary> {
 	const stored = await readIndex()
+	// Sessions Papaya kept before Nov 29, 2026 and never converted: never started over
+	if (!stored && OLD_INDEX_KEY in (await chrome.storage.local.get(OLD_INDEX_KEY)))
+		throw new Error(OLD_SCHEMA_ERROR)
 	const dropping = new Set<string>()
 	const lib: Library = {
 		...createLibrary(chromeBlobs(), await chromeDevice(), await chromeRuntime()),
@@ -48,17 +44,14 @@ export async function openLibrary(): Promise<WriterLibrary> {
 			for (const id of ids) dropping.add(id)
 		},
 	}
-	const content =
-		stored?.content ??
-		fromMergeable((await chrome.storage.local.get(OLD_INDEX_KEY))[OLD_INDEX_KEY])
 	// setContent fills in defaults on what it's given; the copy kept before an upgrade must not have them
-	if (content) lib.store.setContent(structuredClone(content))
+	if (stored) lib.store.setContent(structuredClone(stored.content))
 	const epoch = stored?.epoch ?? crypto.randomUUID()
 	let revision = stored?.revision ?? 0
-	// A converted index isn't stored in the new form yet, even if nothing else changes
-	let changed = !stored && !!content
+	let changed = false
 	lib.store.addTablesListener(() => void (changed = true))
 	lib.store.addValuesListener(() => void (changed = true))
+	if (!stored) startLibrary(lib)
 
 	const save = async () => {
 		if (changed) {

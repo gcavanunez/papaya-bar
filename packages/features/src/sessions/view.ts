@@ -34,6 +34,7 @@ import {
 	type SessionSummary,
 } from './library/store'
 import type { PushInfo } from '@papaya/protocol/promise'
+import { LIBRARY_SCHEMA_VERSION } from './library/upgrade'
 import { isNewer, type LiveIndex } from './live'
 import type { PushedLibrary } from './pushed'
 
@@ -60,8 +61,6 @@ export interface PushedBrowser {
 export interface LocalParts {
 	/** Why this browser's library didn't open, and what to do about it */
 	LibraryError: Component
-	/** Moving the old sessions in, once */
-	LibraryMoveCard: Component
 	/** This browser's windows aren't its open session's tabs */
 	UnlinkedBanner: Component
 	/** Whether the open session's latest changes are saved */
@@ -91,7 +90,6 @@ export interface LibraryView {
 	/** Another browser's library, as it pushed it (read-only); null for this browser's own */
 	pushed: Ref<PushedBrowser | null>
 	ready: Ref<boolean>
-	migrated: Ref<boolean>
 	sessions: Ref<SessionSummary[]>
 	openSession: ComputedRef<SessionSummary | null>
 	archived: ComputedRef<SessionSummary[]>
@@ -166,6 +164,8 @@ export function pushedView(options: {
 			if (options.follow && !stopped)
 				stopFollowing = options.follow(async (live) => {
 					if (!isNewer(live, shown) || !pushed.value) return
+					// Its browser runs a Papaya at another schema: only its pushes show, brought up to this one
+					if (Number(live.content[1].schemaVersion) !== LIBRARY_SCHEMA_VERSION) return
 					shown = {
 						epoch: live.epoch,
 						revision: live.revision,
@@ -193,7 +193,6 @@ export function pushedView(options: {
 	return {
 		pushed,
 		ready,
-		migrated: ref(true),
 		sessions,
 		openSession: computed(() => sessions.value.find((s) => s.status === 'open') ?? null),
 		archived: computed(() => sessions.value.filter((s) => s.status === 'archived')),

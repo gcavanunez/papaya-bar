@@ -1,19 +1,16 @@
 /**
  * The library's part of a backup file: the index, plus every entry it refers to (each
- * session's content and its checkpoints). An older backup is upgraded as it's read, so
- * its stashed groups come in as sessions of their own.
+ * session's content and its checkpoints). A backup at an older schema is upgraded as it's
+ * read; one from before schema 4 (made before Nov 29, 2026) is refused.
  *
  * Importing writes the file's rows into the library rather than replacing it wholesale,
  * so Merge can keep what the library has, and the worker stores the result as any other
- * change. A backup's index is plain JSON; files from before the plain store hold the
- * mergeable form, and still import.
+ * change.
  */
-import type { MergeableContent, Tables, Values } from 'tinybase'
+import type { Tables, Values } from 'tinybase'
 import { currentSessionId } from './actions'
-import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
 import { makeCheckpoint, type SessionContent } from '@papaya/features/sessions/library/model'
 import {
-	applyMigration,
 	createLibrary,
 	getOpenSessionId,
 	getSession,
@@ -22,12 +19,10 @@ import {
 	setLink,
 	type Library,
 } from '@papaya/features/sessions/library/store'
-import { fromMergeable } from './persist'
-import { upgradeLibrary } from '@papaya/features/sessions/library/upgrade'
+import { OLD_SCHEMA_ERROR, upgradeLibrary } from '@papaya/features/sessions/library/upgrade'
 
 export interface LibraryBackup {
-	/** Plain tables and values; backups made before Nov 29, 2026 hold the mergeable form */
-	index: { tables: Tables; values: Values } | MergeableContent
+	index: { tables: Tables; values: Values }
 	/** Every entry the index refers to, by id; named for the versions the first backups held */
 	versions: Record<string, SessionContent>
 }
@@ -38,35 +33,20 @@ export async function exportLibrary(lib: Library): Promise<LibraryBackup> {
 	return { index: { tables, values }, versions: Object.fromEntries(entries) }
 }
 
-/** A backup's index as plain content: the plain form as it is, the mergeable form converted */
-function contentOf(index: LibraryBackup['index']): [Tables, Values] | undefined {
-	if (Array.isArray(index)) {
-		const content = fromMergeable(index)
-		return content && [content[0] as Tables, content[1] as Values]
-	}
-	if (index && typeof index === 'object') return [index.tables ?? {}, index.values ?? {}]
-	return undefined
-}
-
-/**
- * Rows and entries to import, from a library backup or a planned migration, brought up
- * to the current schema in a library of their own
- */
-async function rowsOf(source: LibraryBackup | MigrationResult): Promise<{
+/** Rows and entries to import, brought up to the current schema in a library of their own */
+async function rowsOf(source: LibraryBackup): Promise<{
 	tables: Tables
 	values: Values
 	entries: Record<string, SessionContent>
 }> {
+	const { index } = source
+	// Backups made before Nov 29, 2026 hold the index as a mergeable store, an array
+	if (!index || typeof index !== 'object' || Array.isArray(index))
+		throw new Error(OLD_SCHEMA_ERROR)
 	const temp = createLibrary()
-	if ('index' in source) {
-		const content = contentOf(source.index)
-		if (content) temp.store.setContent(content)
-		// The upgrade keeps only what has its entry, so the entries go in first
-		await temp.blobs.set(source.versions ?? {})
-		await upgradeLibrary(temp)
-	} else {
-		await applyMigration(temp, source)
-	}
+	temp.store.setContent([index.tables ?? {}, index.values ?? {}])
+	await temp.blobs.set(source.versions ?? {})
+	await upgradeLibrary(temp)
 	await dropMissing(temp)
 	return {
 		tables: temp.store.getTables() as Tables,
@@ -82,7 +62,7 @@ async function rowsOf(source: LibraryBackup | MigrationResult): Promise<{
  */
 export async function importLibrary(
 	lib: Library,
-	source: LibraryBackup | MigrationResult,
+	source: LibraryBackup,
 	mode: 'replace' | 'merge',
 	now = Date.now(),
 ): Promise<{ sessions: number; checkpoints: number }> {
@@ -101,7 +81,7 @@ export async function importLibrary(
 					...makeCheckpoint(sessionId, data, 'import', now),
 				})
 		}
-		// Merging keeps the library's own schema version and move-in date
+		// Merging keeps the library's own schema version and start date
 		lib.store.setPartialValues(
 			mode === 'merge'
 				? Object.fromEntries(

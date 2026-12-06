@@ -6,19 +6,16 @@
  * Contents (a session's tabs, a checkpoint's) live in `blobs`, one entry each, so the
  * index stays small. Every entry has exactly one owner, so an
  * owner going away is the only reason to delete its entry.
- * The old stores are never touched and serve as the rollback copy.
  *
  * Every function takes the library first, so tests can use a fresh one.
  */
 import { createStore, type Store } from 'tinybase'
 import { memoryBlobs, type ContentBlobs } from './blobs'
-import type { MigrationResult } from './migrate'
 import {
 	emptyContent,
 	isRealUrl,
 	makeCheckpoint,
 	makePreview,
-	parseVersion,
 	sameContent,
 	type CheckpointReason,
 	type ContentMode,
@@ -35,7 +32,7 @@ import {
 	type RuntimeState,
 	type StateStore,
 } from './state'
-import { upgradeLibrary } from './upgrade'
+import { LIBRARY_SCHEMA_VERSION } from './upgrade'
 
 /** Checkpoints kept per session, newest first */
 export const MAX_CHECKPOINTS = 10
@@ -69,44 +66,6 @@ export interface CheckpointSummary extends LibraryCheckpoint {
 	id: string
 }
 
-/**
- * TinyBase drops tables, cells and values a schema doesn't declare when it loads stored
- * content, so names older schemas used stay declared until the upgrade has moved them
- * out. They have no default: deleting a cell that has one only resets it.
- */
-const LEGACY_SESSION_CELLS = {
-	/** Schema 1 */
-	status: { type: 'string' },
-	/** Schema 2: now `contentId` */
-	headVersionId: { type: 'string' },
-} as const
-const LEGACY_TABLES = {
-	/** Schema 2: now `checkpoints`, and each session's content */
-	versions: {
-		sessionId: { type: 'string' },
-		createdAt: { type: 'number' },
-		reason: { type: 'string' },
-		tabCount: { type: 'number' },
-		windowCount: { type: 'number' },
-		groupCount: { type: 'number' },
-	},
-	/** Schemas 1 to 3: groups stashed in a session; each is a session of its own since 4 */
-	stashed: {
-		sessionId: { type: 'string' },
-		name: { type: 'string' },
-		color: { type: 'string' },
-		tabCount: { type: 'number' },
-		preview: { type: 'string' },
-		createdAt: { type: 'number' },
-	},
-} as const
-const LEGACY_VALUES = {
-	/** Schema 1 */
-	openSessionId: { type: 'string' },
-	parkedSessionId: { type: 'string' },
-	homeSessionId: { type: 'string' },
-} as const
-
 export function createLibrary(
 	blobs: ContentBlobs = memoryBlobs(),
 	device: StateStore<DeviceState> = memoryDevice(),
@@ -120,7 +79,6 @@ export function createLibrary(
 			color: { type: 'string', default: 'grey' },
 			kind: { type: 'string', default: 'normal' },
 			archivedAt: { type: 'number', default: 0 },
-			...LEGACY_SESSION_CELLS,
 			createdAt: { type: 'number', default: 0 },
 			updatedAt: { type: 'number', default: 0 },
 			lastOpenedAt: { type: 'number', default: 0 },
@@ -138,11 +96,13 @@ export function createLibrary(
 			windowCount: { type: 'number', default: 0 },
 			groupCount: { type: 'number', default: 0 },
 		},
-		...LEGACY_TABLES,
 	})
 	store.setValuesSchema({
-		...LEGACY_VALUES,
 		schemaVersion: { type: 'number', default: 0 },
+		/**
+		 * When the library started, named for the move-in that started the first ones. Builds
+		 * from before schema 4 was the oldest save nothing until it's set, so it stays.
+		 */
 		migratedAt: { type: 'number', default: 0 },
 	})
 	return { store, blobs, device, runtime, dropEntries: (ids) => blobs.delete(ids) }
@@ -215,10 +175,6 @@ export function getOpenSessionId(lib: Library): string {
 /** Whether the open windows are the open session's tabs, as this browser run knows it */
 export function getLink(lib: Library): Link {
 	return lib.runtime.get().link
-}
-
-export function isMigrated(lib: Library): boolean {
-	return !!lib.store.getValue('migratedAt')
 }
 
 // ==================== Writing ====================
@@ -489,29 +445,7 @@ export function ensureHome(lib: Library, now = Date.now()): string {
 	return HOME_ID
 }
 
-/**
- * Write a planned migration into the library, then upgrade it like any schema 1 index.
- * Ids come from the old data, so applying it twice (two pages at once, say) writes the
- * same rows twice and nothing more. The planned open session becomes this device's.
- */
-export async function applyMigration(
-	lib: Library,
-	result: MigrationResult,
-	now = Date.now(),
-): Promise<void> {
-	await lib.blobs.set(
-		Object.fromEntries(Object.entries(result.versions).map(([id, v]) => [id, parseVersion(v)])),
-	)
-	await lib.device.set({ openSessionId: result.values.openSessionId })
-	lib.store.transaction(() => {
-		for (const [id, session] of Object.entries(result.sessions)) {
-			lib.store.setRow('sessions', id, { ...session })
-		}
-		for (const [id, version] of Object.entries(result.versions)) {
-			const { data: _json, ...meta } = version
-			lib.store.setRow('versions', id, { ...meta })
-		}
-		lib.store.setValues({ ...result.values, schemaVersion: 1, migratedAt: now })
-	})
-	await upgradeLibrary(lib)
+/** A new library, at the current schema: nothing in it yet, Home made on first need */
+export function startLibrary(lib: Library, now = Date.now()): void {
+	lib.store.setValues({ schemaVersion: LIBRARY_SCHEMA_VERSION, migratedAt: now })
 }

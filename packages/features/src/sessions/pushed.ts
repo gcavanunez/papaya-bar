@@ -9,6 +9,7 @@ import type { ContentBlobs } from './library/blobs'
 import type { SessionContent } from './library/model'
 import { memoryDevice, memoryRuntime } from './library/state'
 import { createLibrary, type Library } from './library/store'
+import { upgradeLibrary } from './library/upgrade'
 import type { PushInfo, SyncApi } from '@papaya/protocol/promise'
 
 export interface PushedLibrary {
@@ -40,7 +41,11 @@ function serverBlobs(readEntries: SyncApi['readEntries']): ContentBlobs {
 	}
 }
 
-/** A push as a library: its sessions, open as that browser had them open */
+/**
+ * A push as a library: its sessions, open as that browser had them open. One at another
+ * schema is brought up to this one, in memory, or refused as any library is (made by a
+ * newer Papaya, say).
+ */
 export async function openPushedLibrary(
 	api: Pick<SyncApi, 'read' | 'readEntries'>,
 	pushId: string,
@@ -53,5 +58,6 @@ export async function openPushedLibrary(
 		dropEntries: () => Promise.reject(new Error(READ_ONLY)),
 	}
 	lib.store.setContent([index.tables, index.values] as Content)
+	await upgradeLibrary(lib)
 	return { lib, push }
 }

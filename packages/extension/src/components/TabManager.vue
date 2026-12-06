@@ -87,7 +87,6 @@ const {
 	saveCopy,
 	switchable,
 	moveTabs: moveToSession,
-	migrated,
 	openSession,
 	homeId,
 	needsChoice,
@@ -695,27 +694,13 @@ const saveAll = () => {
 
 /** The named session the windows belong to; null in Home */
 const namedOpen = computed(() =>
-	migrated.value && openSession.value && openSession.value.id !== homeId
-		? openSession.value
-		: null,
+	openSession.value && openSession.value.id !== homeId ? openSession.value : null,
 )
 
 const removeDuplicates = () => {
 	const count = duplicateExtraCount.value
 	closeDuplicates(managedTabs.value)
 	toast(count ? `Closed ${pluralize(count, 'duplicate')}` : 'No duplicates to close')
-}
-
-/** Before the move into the library (no sessions yet): save a copy, then close the tabs */
-const saveCopyAndClose = async () => {
-	const tabs = savableTabs.value
-	if (!tabs.length) return
-	const pinned = managedTabs.value.length - tabs.length
-	await saveCopy(undefined, tabIds(tabs), { quiet: true })
-	closeTab(tabs)
-	toast(`Saved ${pluralize(tabs.length, 'tab')} as a session and closed them`, {
-		description: pinned ? `${pluralize(pinned, 'pinned tab')} stayed open.` : undefined,
-	})
 }
 
 const closeAll = () => {
@@ -1853,7 +1838,7 @@ onMounted(() => {
 		<!-- Toolbar -->
 		<div
 			ref="stickyHeaderRef"
-			class="dark:bg-vercel-accents-1 sticky top-(--app-header-height) z-20 bg-slate-50"
+			class="dark:bg-vercel-accents-1 top-(--app-header-height) sticky z-20 bg-slate-50"
 		>
 			<div class="page-container py-3">
 				<h1 class="sr-only">Tab Manager</h1>
@@ -1868,7 +1853,7 @@ onMounted(() => {
 							<template #trailing>
 								<span
 									v-if="searchTerm"
-									class="dark:text-vercel-accents-5 shrink-0 text-xs text-slate-400 tabular-nums"
+									class="dark:text-vercel-accents-5 shrink-0 text-xs tabular-nums text-slate-400"
 								>
 									{{ pluralize(totalTabs, 'result') }}
 								</span>
@@ -1890,7 +1875,7 @@ onMounted(() => {
 							<span class="hidden sm:inline">Filters</span>
 							<span
 								v-if="activeFilterCount"
-								class="flex size-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-semibold text-white tabular-nums"
+								class="flex size-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-semibold tabular-nums text-white"
 							>
 								{{ activeFilterCount }}
 							</span>
@@ -1969,7 +1954,7 @@ onMounted(() => {
 													Duplicates only
 													<span
 														v-if="duplicateUrls.size"
-														class="dark:text-vercel-accents-4 ml-auto text-xs text-slate-400 tabular-nums"
+														class="dark:text-vercel-accents-4 ml-auto text-xs tabular-nums text-slate-400"
 													>
 														{{ duplicateExtraCount }} extra
 													</span>
@@ -2011,14 +1996,19 @@ onMounted(() => {
 												<button
 													type="button"
 													:class="
-														presetPillClass(activeDatePreset === 'custom')
+														presetPillClass(
+															activeDatePreset === 'custom',
+														)
 													"
 													@click="activeDatePreset = 'custom'"
 												>
 													Custom
 												</button>
 											</div>
-											<div v-if="activeDatePreset === 'custom'" class="space-y-2">
+											<div
+												v-if="activeDatePreset === 'custom'"
+												class="space-y-2"
+											>
 												<SegmentedControl
 													v-model="filter.date_range_type"
 													label="Range type"
@@ -2034,11 +2024,13 @@ onMounted(() => {
 													:popover="calendarPopover"
 													is-range
 												>
-													<template #default="{ inputValue, inputEvents }">
+													<template
+														#default="{ inputValue, inputEvents }"
+													>
 														<div class="grid grid-cols-2 gap-2">
 															<div class="relative">
 																<CalendarDaysIcon
-																	class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400"
+																	class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
 																/>
 																<input
 																	class="field h-8 pl-8 text-xs"
@@ -2050,7 +2042,7 @@ onMounted(() => {
 															</div>
 															<div class="relative">
 																<CalendarDaysIcon
-																	class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400"
+																	class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
 																/>
 																<input
 																	class="field h-8 pl-8 text-xs"
@@ -2070,10 +2062,12 @@ onMounted(() => {
 													:masks="masks"
 													:popover="calendarPopover"
 												>
-													<template #default="{ inputValue, inputEvents }">
+													<template
+														#default="{ inputValue, inputEvents }"
+													>
 														<div class="relative">
 															<CalendarDaysIcon
-																class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400"
+																class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400"
 															/>
 															<input
 																class="field h-8 pl-8 text-xs"
@@ -2149,7 +2143,7 @@ onMounted(() => {
 								Group the selected tabs
 								<template #trailing>
 									<span
-										class="dark:text-vercel-accents-4 text-xs text-slate-400 tabular-nums"
+										class="dark:text-vercel-accents-4 text-xs tabular-nums text-slate-400"
 									>
 										{{ selectedGroupable.length }}
 									</span>
@@ -2163,7 +2157,7 @@ onMounted(() => {
 								Group loose tabs
 								<template #trailing>
 									<span
-										class="dark:text-vercel-accents-4 text-xs text-slate-400 tabular-nums"
+										class="dark:text-vercel-accents-4 text-xs tabular-nums text-slate-400"
 									>
 										{{ looseTabs.length }}
 									</span>
@@ -2177,14 +2171,14 @@ onMounted(() => {
 								Regroup every tab
 								<template #trailing>
 									<span
-										class="dark:text-vercel-accents-4 text-xs text-slate-400 tabular-nums"
+										class="dark:text-vercel-accents-4 text-xs tabular-nums text-slate-400"
 									>
 										{{ groupableTabs.length }}
 									</span>
 								</template>
 							</AppMenuItem>
 							<p
-								class="dark:text-vercel-accents-5 px-3 pt-1 pb-2 text-xs text-slate-500"
+								class="dark:text-vercel-accents-5 px-3 pb-2 pt-1 text-xs text-slate-500"
 							>
 								You review the groups before anything changes, and Undo puts every
 								tab back.
@@ -2217,20 +2211,12 @@ onMounted(() => {
 								Put “{{ namedOpen.name }}” away
 							</AppMenuItem>
 							<AppMenuItem
-								v-else-if="migrated"
+								v-else
 								:icon="ArchiveBoxArrowDownIcon"
 								:disabled="!savableTabs.length || needsChoice"
 								@click="startFresh"
 							>
 								Save as session &amp; start fresh
-							</AppMenuItem>
-							<AppMenuItem
-								v-else
-								:icon="ArchiveBoxArrowDownIcon"
-								:disabled="!savableTabs.length"
-								@click="saveCopyAndClose"
-							>
-								Save a copy &amp; close all
 							</AppMenuItem>
 							<AppMenuItem
 								:icon="Square2StackIcon"
@@ -2240,7 +2226,7 @@ onMounted(() => {
 								Close duplicates
 								<template #trailing>
 									<span
-										class="dark:text-vercel-accents-4 text-xs text-slate-400 tabular-nums"
+										class="dark:text-vercel-accents-4 text-xs tabular-nums text-slate-400"
 									>
 										{{ duplicateExtraCount }}
 									</span>
@@ -2274,7 +2260,7 @@ onMounted(() => {
 						v-for="chip in activeFilterChips"
 						:key="chip.key"
 						type="button"
-						class="group inline-flex h-6 items-center gap-1 rounded-full border border-blue-200 bg-blue-50 pr-1.5 pl-2.5 text-xs font-medium text-blue-700 hover:border-blue-300 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300"
+						class="group inline-flex h-6 items-center gap-1 rounded-full border border-blue-200 bg-blue-50 pl-2.5 pr-1.5 text-xs font-medium text-blue-700 hover:border-blue-300 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300"
 						:title="`Remove “${chip.label}” filter`"
 						@click="chip.clear()"
 					>
@@ -2313,7 +2299,7 @@ onMounted(() => {
 						:key="vRow.item.key"
 						:ref="measureRow"
 						:data-index="vRow.index"
-						class="absolute top-0 left-0 w-full"
+						class="absolute left-0 top-0 w-full"
 						:style="{ transform: `translateY(${vRow.start - listOffset}px)` }"
 					>
 						<TabSectionHeader
@@ -2441,7 +2427,7 @@ onMounted(() => {
 				class="dark:border-vercel-accents-2 pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-black/5 dark:bg-black dark:ring-white/5"
 			>
 				<span
-					class="px-2 text-sm font-medium whitespace-nowrap text-slate-900 dark:text-white"
+					class="whitespace-nowrap px-2 text-sm font-medium text-slate-900 dark:text-white"
 				>
 					<span class="tabular-nums">{{ tabsSelected.size }}</span> selected
 				</span>
@@ -2470,10 +2456,7 @@ onMounted(() => {
 					"
 				>
 					<template #button-trigger>
-						<button
-							type="button"
-							:class="button({ intent: 'ghost', size: 'sm' })"
-						>
+						<button type="button" :class="button({ intent: 'ghost', size: 'sm' })">
 							<ArrowsRightLeftIcon class="size-3.5" aria-hidden="true" />
 							Move
 						</button>
@@ -2499,7 +2482,7 @@ onMounted(() => {
 								{{ ctx.name }}
 								<template #trailing>
 									<span
-										class="dark:text-vercel-accents-4 text-xs text-slate-400 tabular-nums"
+										class="dark:text-vercel-accents-4 text-xs tabular-nums text-slate-400"
 									>
 										{{ ctx.tabCount }}
 									</span>

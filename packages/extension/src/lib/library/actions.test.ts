@@ -168,23 +168,6 @@ describe('switchTo', () => {
 		expect(listSessions(lib)).toHaveLength(2)
 		expect(urlsOf(await getSessionData(lib, 'home'))).toEqual(['https://home-a.com'])
 	})
-
-	it('right after the upgrade, saves what is open into the session left, keeping what it had', async () => {
-		const trip = await createSession(lib, { name: 'Trip' }, data('https://flights.com'))
-		await setContent(lib, 'home', data('https://last-saved-long-ago.com'), 'never')
-		await lib.device.set({ adoptLive: true })
-		await switchTo(lib, trip)
-		expect(urlsOf(await getSessionData(lib, 'home'))).toEqual([
-			'https://home-a.com',
-			'https://home-b.com',
-		])
-		const [kept] = listCheckpoints(lib, 'home')
-		expect(kept.reason).toBe('upgrade')
-		expect(urlsOf(await getCheckpointData(lib, kept.id))).toEqual([
-			'https://last-saved-long-ago.com',
-		])
-		expect(lib.device.get().adoptLive).toBe(false)
-	})
 })
 
 describe('saving', () => {

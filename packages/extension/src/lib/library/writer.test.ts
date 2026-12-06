@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installFakeChrome } from '@/test/fakeChrome'
-import { sampleV1Store } from '@/test/libraryV1'
-import { sampleV2Store } from '@/test/libraryV2'
 import { storedLibrary } from '@/test/storedLibrary'
 import { exportLibrary } from './backup'
 import { VERSION_KEY_PREFIX } from './blobs'
 import { COMMAND_MESSAGE, createLibraryClient, type LibraryClient } from './client'
-import { planMigration } from '@papaya/features/sessions/library/migrate'
 import type { SessionContent } from '@papaya/features/sessions/library/model'
-import { INDEX_KEY, OLD_INDEX_KEY, fromMergeable, INDEX_COPY_PREFIX } from './persist'
+import { OLD_SCHEMA_ERROR } from '@papaya/features/sessions/library/upgrade'
+import { INDEX_KEY, OLD_INDEX_KEY } from './persist'
 import {
-	applyMigration,
 	createLibrary,
 	createSession,
 	ensureHome,
@@ -18,13 +15,13 @@ import {
 	getOpenSessionId,
 	getSession,
 	getSessionData,
-	isMigrated,
 	listCheckpoints,
 	listSessions,
 	markOpen,
 	referencedEntries,
 	setContent,
 	setLink,
+	startLibrary,
 	updateSession,
 	type Library,
 } from '@papaya/features/sessions/library/store'
@@ -242,34 +239,31 @@ describe('opening', () => {
 		await expect(client.getLibrary()).rejects.toThrow(/Receiving end does not exist/)
 		chrome.runtime.onMessage.addListener(writer.onMessage)
 		expect(listSessions(await client.getLibrary())).toEqual([])
+		// A new library, stored at once
+		expect(storedLibrary(fake.storage).store.getValue('schemaVersion')).toBe(4)
 	})
 
-	it('a failed upgrade keeps the library closed; the next open tries again', async () => {
-		// A plain index at an older schema, whose copy can't be kept
-		const [tables, values] = fromMergeable(sampleV2Store().getMergeableContent())!
-		const stored = { epoch: 'e1', revision: 3, tables, values }
-		fake.storage.set(INDEX_KEY, structuredClone(stored))
-		const copy = INDEX_COPY_PREFIX + 2
-		const set = fake.chrome.storage.local.set
-		let full = true
-		fake.chrome.storage.local.set = async (items: Record<string, unknown>) => {
-			if (full && copy in items) throw new Error('disk full')
-			return set(items)
+	it('refuses sessions from before schema 4, and leaves them as they were', async () => {
+		const stored = {
+			epoch: 'e1',
+			revision: 3,
+			tables: { sessions: { trip: { name: 'Trip' } } },
+			values: { schemaVersion: 3 },
 		}
-
-		await expect(client.getLibrary()).rejects.toThrow('disk full')
-		await expect(writer.library()).rejects.toThrow('disk full')
-		await expect(client.send('saveCheckpoint')).rejects.toThrow('disk full')
+		fake.storage.set(INDEX_KEY, structuredClone(stored))
+		await expect(client.getLibrary()).rejects.toThrow(OLD_SCHEMA_ERROR)
+		await expect(client.send('saveCheckpoint')).rejects.toThrow(OLD_SCHEMA_ERROR)
 		await settle()
-		// Nothing was written over the index
 		expect(fake.storage.get(INDEX_KEY)).toEqual(stored)
-		expect(fake.storage.has(copy)).toBe(false)
 
-		full = false
-		const page = await client.getLibrary()
-		expect(page.store.getValue('schemaVersion')).toBe(4)
-		expect(fake.storage.get(copy)).toEqual(stored)
-		expect(fake.storage.get(INDEX_KEY)).toMatchObject({ epoch: 'e1', revision: 4 })
+		// Kept before Nov 29, 2026 and never converted: no new library over them
+		fake.storage.delete(INDEX_KEY)
+		fake.storage.set(OLD_INDEX_KEY, [
+			[{}, '', 0],
+			[{}, '', 0],
+		])
+		await expect(writer.library()).rejects.toThrow(OLD_SCHEMA_ERROR)
+		expect(fake.storage.has(INDEX_KEY)).toBe(false)
 	})
 
 	it('gives this browser an id and a name once, and renames it on request', async () => {
@@ -292,42 +286,10 @@ describe('opening', () => {
 	})
 })
 
-describe('the move-in and backups, applied by the worker', () => {
-	it('moves in a plan the page made, losing nothing on the way', async () => {
-		const plan = planMigration({
-			store: undefined,
-			savedSessions: [
-				[
-					'08:35 am 09/24/2022',
-					{ title: 'Old', tabs: [{ url: 'https://a.com', windowId: 1 }] },
-				],
-				[
-					'08:35 am 09/24/2024',
-					{ title: 'Newer', tabs: [{ url: 'https://b.com', windowId: 1 }] },
-				],
-			],
-			now: 1_000,
-		})
-		const page = await client.getLibrary()
-		expect(isMigrated(page)).toBe(false)
-		await client.send('moveIn', { plan })
-
-		expect(isMigrated(page)).toBe(true)
-		expect(getOpenSessionId(page)).toBe('home')
-		const direct = createLibrary()
-		await applyMigration(direct, plan)
-		expect(page.store.getTables()).toEqual(direct.store.getTables())
-		const newer = listSessions(page, { status: 'closed' })[0]
-		expect(urlsOf(await getSessionData(page, newer.id))).toEqual(['https://b.com'])
-
-		// A second plan, late (another page asked too), does not reset what was saved since
-		await client.send('saveEdits', { sessionId: newer.id, data: data('https://edited.com') })
-		await client.send('moveIn', { plan })
-		expect(urlsOf(await getSessionData(page, newer.id))).toEqual(['https://edited.com'])
-	})
-
+describe('backups, applied by the worker', () => {
 	it('imports a backup the page read', async () => {
 		const other = createLibrary()
+		startLibrary(other, 1)
 		const trip = await createSession(other, { name: 'Trip' }, data('https://flights.com'), 1)
 		await setContent(other, trip, data('https://flights.com', 'https://hotel.com'), 'always', {
 			now: 2,
@@ -457,14 +419,12 @@ describe('when the index cannot be stored', () => {
 		)
 	})
 
-	it('an upgrade that cannot be stored keeps the library closed', async () => {
-		fake.storage.set(OLD_INDEX_KEY, structuredClone(sampleV1Store().getMergeableContent()))
-		const before = structuredClone(fake.storage.get(OLD_INDEX_KEY))
+	it('a new library that cannot be stored keeps the library closed', async () => {
 		const fixed = failIndexWrites()
 		await expect(writer.library()).rejects.toThrow(/could not save your sessions/)
-		expect(fake.storage.get(OLD_INDEX_KEY)).toEqual(before)
 		expect(fake.storage.has(INDEX_KEY)).toBe(false)
 		fixed()
 		expect((await writer.library()).store.getValue('schemaVersion')).toBe(4)
+		expect(storedLibrary(fake.storage).store.getValue('schemaVersion')).toBe(4)
 	})
 })
