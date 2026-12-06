@@ -13,6 +13,7 @@ export default defineConfigWithVueTs(
 			'**/dist',
 			'**/tailwind.config.js',
 			'**/tailwind.config.cjs',
+			'**/postcss.config.cjs',
 		],
 	},
 	{

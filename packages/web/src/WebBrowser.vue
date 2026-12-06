@@ -1,0 +1,26 @@
+<script setup lang="ts">
+/** One browser's sessions on the dashboard: its latest push, on the extension's own pages */
+import { provideLibraryView, pushedView } from '@papaya/features/sessions/view'
+import { openPushedLibrary } from '@papaya/features/sessions/pushed'
+import { api, browserChoices, loadBrowsers } from './api'
+
+const props = defineProps<{ browser: string }>()
+const browserId = props.browser
+
+provideLibraryView(
+	pushedView({
+		async load() {
+			const browser = (await loadBrowsers()).find((b) => b.id === browserId)
+			if (!browser) throw new Error("That browser isn't one of yours, or hasn't pushed yet")
+			return { ...(await openPushedLibrary(api, browser.head!.id)), browser }
+		},
+		sessionRoute: (id) => ({ name: 'sessions.show', params: { browser: browserId, uid: id } }),
+		indexRoute: () => ({ name: 'sessions', params: { browser: browserId } }),
+		browsers: browserChoices(() => browserId),
+	}),
+)
+</script>
+
+<template>
+	<router-view />
+</template>

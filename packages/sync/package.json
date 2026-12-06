@@ -1,0 +1,24 @@
+{
+	"name": "papaya-sync",
+	"description": "papaya-sync: where each of your browsers pushes its Papaya library, and looks at the others'",
+	"private": true,
+	"type": "module",
+	"version": "0.1.0",
+	"bin": {
+		"papaya-sync": "./bin/papaya-sync"
+	},
+	"scripts": {
+		"dev": "bun bin/papaya-sync serve",
+		"test": "bun test",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@effect/platform-bun": "4.1.7",
+		"@papaya/protocol": "workspace:*",
+		"effect": "4.1.7"
+	},
+	"devDependencies": {
+		"@types/bun": "^1.3.0",
+		"typescript": "^5.8.3"
+	}
+}
