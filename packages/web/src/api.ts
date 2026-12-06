@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import { SyncApiError, syncApi, type BrowserInfo } from '@papaya/protocol/promise'
 import { timeAgo } from '@papaya/features/format'
+import { forgetReadPushes } from '@papaya/features/sessions/pushed'
 import type { BrowserChoice } from '@papaya/features/sessions/view'
 
 /** Who's signed in: undefined while checking, null when nobody is */
@@ -18,6 +19,7 @@ let loading: Promise<ReadonlyArray<BrowserInfo>> | null = null
 function forget() {
 	browsers.value = null
 	loading = null
+	forgetReadPushes()
 }
 
 const sameOrigin: typeof fetch = async (input, init) => {
@@ -57,8 +59,12 @@ export async function signOut() {
 	user.value = null
 }
 
-/** Your browsers that have pushed, most recently pushed first */
-export function loadBrowsers(): Promise<ReadonlyArray<BrowserInfo>> {
+/**
+ * Your browsers that have pushed, most recently pushed first: as last loaded, or (`fresh`)
+ * asked again, keeping the last list until the new one comes
+ */
+export function loadBrowsers(fresh = false): Promise<ReadonlyArray<BrowserInfo>> {
+	if (fresh && browsers.value) loading = null
 	loading ??= api.browsers().then(
 		(list) => {
 			browsers.value = list

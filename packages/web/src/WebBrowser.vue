@@ -30,6 +30,8 @@ provideLibraryView(
 			}),
 	}),
 )
+// It opened from the list as last loaded, at once; the list is asked again for the next switch
+void loadBrowsers(true).catch(() => undefined)
 </script>
 
 <template>

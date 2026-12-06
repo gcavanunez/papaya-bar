@@ -6,7 +6,7 @@
  * It also shows another browser's sessions as that browser pushed them (useLibraryView),
  * read-only: in the extension when you pick that browser, and on papaya-sync's dashboard.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { differenceInCalendarDays, format } from 'date-fns'
 import { Menu, MenuButton } from '@headlessui/vue'
 import {
@@ -56,6 +56,19 @@ const {
 	openError,
 } = view
 const { triggerConfirm } = useGlobalConfirm()
+
+/**
+ * Whose sessions these are, for another browser's: its name is known (from the switcher)
+ * before its sessions open, so the page reads the same from the first frame
+ */
+const viewingName = computed(
+	() => pushed.value?.name ?? browsers.value.find((choice) => choice.current)?.name ?? '',
+)
+/** Opening for longer than a moment: show where the sessions will be, rather than nothing */
+const slow = ref(false)
+let slowTimer: ReturnType<typeof setTimeout> | undefined
+onMounted(() => (slowTimer = setTimeout(() => (slow.value = true), 200)))
+onBeforeUnmount(() => clearTimeout(slowTimer))
 
 const search = ref('')
 const showArchived = ref(false)
@@ -173,13 +186,11 @@ async function onFileChange(event: Event) {
 <template>
 	<div class="page-container py-8">
 		<PageHeader
-			:title="pushed ? pushed.name : 'Sessions'"
+			:title="local ? 'Sessions' : viewingName"
 			:description="
-				pushed
-					? pushed.liveAt
-						? `Its sessions, as they are there now. Pick one to see its tabs.`
-						: `Its sessions, as it pushed them. Pick one to see its tabs.`
-					: `Everything you've worked on. Switch into any session; the one you leave is saved as you left it.`
+				local
+					? `Everything you've worked on. Switch into any session; the one you leave is saved as you left it.`
+					: `Its sessions. Pick one to see its tabs.`
 			"
 		>
 			<template v-if="local" #actions>
@@ -212,13 +223,13 @@ async function onFileChange(event: Event) {
 				<component :is="local.parts.LibraryError" />
 				<component :is="local.parts.UnlinkedBanner" />
 			</template>
-			<PushedNotice v-else-if="pushed" :pushed="pushed" />
 			<p
 				v-else-if="openError"
 				class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
 			>
 				{{ openError }}
 			</p>
+			<PushedNotice v-else :pushed="pushed" :name="viewingName" />
 		</div>
 
 		<div class="mt-6 flex flex-wrap items-center gap-3">
@@ -400,11 +411,29 @@ async function onFileChange(event: Event) {
 				:icon="BookmarkIcon"
 				:title="showArchived ? 'Nothing archived' : 'No sessions yet'"
 				:description="
-					pushed
-						? `${pushed.name} hasn't pushed any sessions.`
-						: 'Save your open tabs as a session to come back to them later.'
+					local
+						? 'Save your open tabs as a session to come back to them later.'
+						: `${viewingName} hasn't pushed any sessions.`
 				"
 			/>
+		</div>
+
+		<!-- Still opening: rows where the sessions will be -->
+		<div v-else-if="slow && !openError" class="mt-6" aria-hidden="true">
+			<div class="mb-2 h-4 w-24 animate-pulse rounded bg-slate-100 dark:bg-white/5" />
+			<div class="card dark:divide-vercel-accents-2/60 divide-y divide-slate-100">
+				<div v-for="row in 3" :key="row" class="flex items-center gap-4 px-4 py-3">
+					<div
+						class="h-7 w-[4.5rem] shrink-0 animate-pulse rounded-full bg-slate-100 dark:bg-white/5"
+					/>
+					<div class="flex-1 space-y-1.5">
+						<div
+							class="h-3.5 w-48 animate-pulse rounded bg-slate-100 dark:bg-white/5"
+						/>
+						<div class="h-3 w-28 animate-pulse rounded bg-slate-100 dark:bg-white/5" />
+					</div>
+				</div>
+			</div>
 		</div>
 	</div>
 </template>
