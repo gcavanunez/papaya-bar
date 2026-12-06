@@ -5,7 +5,14 @@
 import type { Store } from 'tinybase'
 import { chromeBlobs } from './blobs'
 import { ensureIdentity } from './identity'
-import { OLD_INDEX_KEY, followLibraryIndex, readIndex, writeIndex, keepIndexCopy } from './persist'
+import {
+	INDEX_KEY,
+	OLD_INDEX_KEY,
+	followLibraryIndex,
+	parseIndex,
+	writeIndex,
+	keepIndexCopy,
+} from './persist'
 import { chromeDevice, chromeRuntime } from './state'
 import {
 	createLibrary,
@@ -25,18 +32,23 @@ export interface WriterLibrary {
 	save(): Promise<void>
 }
 
+/** Why a stored index that can't be read is left as it is, rather than started over */
+export const UNREADABLE_INDEX_ERROR =
+	"Papaya couldn't read the sessions stored in this browser, so it left them as they are."
+
 /**
  * The worker's library, brought up to the current schema before anything reads it, and
- * stored before this resolves if that changed it. With nothing stored, a new library is
- * started and stored. If the upgrade fails, or what it changed can't be stored, this
+ * stored before this resolves if that changed it. With nothing stored at all, a new library
+ * is started and stored; one is never started over anything stored. If the upgrade fails, or what it changed can't be stored, this
  * rejects having stored nothing, so new code never runs on an index it could not upgrade;
  * opening again tries again.
  */
 export async function openLibrary(): Promise<WriterLibrary> {
-	const stored = await readIndex()
-	// Sessions Papaya kept before Nov 29, 2026 and never converted: never started over
-	if (!stored && OLD_INDEX_KEY in (await chrome.storage.local.get(OLD_INDEX_KEY)))
-		throw new Error(OLD_SCHEMA_ERROR)
+	const raw = await chrome.storage.local.get([INDEX_KEY, OLD_INDEX_KEY])
+	const stored = parseIndex(raw[INDEX_KEY])
+	if (!stored && INDEX_KEY in raw) throw new Error(UNREADABLE_INDEX_ERROR)
+	// Sessions Papaya kept before Nov 29, 2026 and never converted
+	if (!stored && OLD_INDEX_KEY in raw) throw new Error(OLD_SCHEMA_ERROR)
 	const dropping = new Set<string>()
 	const lib: Library = {
 		...createLibrary(chromeBlobs(), await chromeDevice(), await chromeRuntime()),

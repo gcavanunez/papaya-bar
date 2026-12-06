@@ -7,6 +7,7 @@ import { COMMAND_MESSAGE, createLibraryClient, type LibraryClient } from './clie
 import type { SessionContent } from '@papaya/features/sessions/library/model'
 import { OLD_SCHEMA_ERROR } from '@papaya/features/sessions/library/upgrade'
 import { INDEX_KEY, OLD_INDEX_KEY } from './persist'
+import { UNREADABLE_INDEX_ERROR } from './runtime'
 import {
 	createLibrary,
 	createSession,
@@ -264,6 +265,15 @@ describe('opening', () => {
 		])
 		await expect(writer.library()).rejects.toThrow(OLD_SCHEMA_ERROR)
 		expect(fake.storage.has(INDEX_KEY)).toBe(false)
+	})
+
+	it('never starts a new library over one it cannot read', async () => {
+		const damaged = { epoch: 'e1', tables: 'not tables' }
+		fake.storage.set(INDEX_KEY, structuredClone(damaged))
+		await expect(writer.library()).rejects.toThrow(UNREADABLE_INDEX_ERROR)
+		await expect(client.send('saveCheckpoint')).rejects.toThrow(UNREADABLE_INDEX_ERROR)
+		await settle()
+		expect(fake.storage.get(INDEX_KEY)).toEqual(damaged)
 	})
 
 	it('gives this browser an id and a name once, and renames it on request', async () => {
