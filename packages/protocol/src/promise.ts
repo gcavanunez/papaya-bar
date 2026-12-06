@@ -171,16 +171,17 @@ export function syncApi(server: string, token = '', fetchImpl: Fetch = fetch) {
 				}),
 			),
 		/** Saved tabs as stored: a session's or checkpoint's content, for the library to read */
-		/** Leave to open a browser's live library once (liveSocketUrl), within a minute */
-		liveTicket: (browserId: string) =>
-			run(api.live['live.ticket']({ payload: { browser: browserId } })),
-
 		readEntries: (
 			ids: ReadonlyArray<string>,
 		): Promise<{
 			readonly entries: Readonly<Record<string, unknown>>
 			readonly missing: ReadonlyArray<string>
 		}> => run(api.entries['entries.read']({ payload: { ids } })),
+
+		// ---------- Live libraries ----------
+		/** Leave to open a browser's live library once (liveSocketUrl), within a minute */
+		liveTicket: (browserId: string) =>
+			run(api.live['live.ticket']({ payload: { browser: browserId } })),
 	}
 }
 
