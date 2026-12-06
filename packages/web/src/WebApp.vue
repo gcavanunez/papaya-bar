@@ -67,7 +67,10 @@ async function leave() {
 				</p>
 			</div>
 			<WebSignIn v-if="user === null" />
-			<router-view v-else-if="user" />
+			<!-- Each browser's pages are its own: picking another remounts them with its library -->
+			<router-view v-else-if="user" v-slot="{ Component, route }">
+				<component :is="Component" :key="route.params.browser" />
+			</router-view>
 		</main>
 	</div>
 </template>
