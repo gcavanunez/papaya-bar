@@ -16,7 +16,14 @@ import {
 } from './access'
 import * as Accounts from './accounts'
 import { authHandlers, webHandlers } from './auth-handlers'
-import { browsersHandlers, entriesHandlers, pushesHandlers, serverHandlers } from './handlers'
+import {
+	browsersHandlers,
+	entriesHandlers,
+	liveHandlers,
+	pushesHandlers,
+	serverHandlers,
+} from './handlers'
+import type { Live } from './live'
 import * as Log from './log'
 import type * as Pushes from './pushes'
 import { schemaErrorLayer } from './schema-error'
@@ -82,12 +89,13 @@ const refuse = (status: number, _tag: string, message: string) =>
 	})
 
 /** The API, as Effect's router serves it from the contract */
-const apiLayer = (services: Context.Context<Services>, version: string) => {
+const apiLayer = (services: Context.Context<Services>, version: string, live: Live) => {
 	const versioned = Api.annotateMerge(OpenApi.annotations({ version }))
 	return Layer.merge(
 		HttpApiBuilder.layer(versioned, { openapiPath: OPENAPI_PATH }).pipe(
 			Layer.provide([
 				serverHandlers(version),
+				liveHandlers(live),
 				authHandlers,
 				webHandlers,
 				browsersHandlers,
@@ -116,8 +124,9 @@ export function makeHandler(options: {
 	readonly services: Context.Context<Services>
 	readonly version: string
 	readonly assets?: WebAssets | undefined
+	readonly live: Live
 }) {
-	const api = HttpRouter.toWebHandler(apiLayer(options.services, options.version), {
+	const api = HttpRouter.toWebHandler(apiLayer(options.services, options.version, options.live), {
 		disableLogger: true,
 	})
 	const web = makeWeb({ assets: options.assets })

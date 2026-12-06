@@ -54,6 +54,10 @@ export function normalizeServer(input: string): string {
 
 export type Fetch = typeof fetch
 
+/** Where to open a live library's WebSocket: a ticket's path, on the same server */
+export const liveSocketUrl = (server: string, path: string) =>
+	`${server.replace(/^http/, 'ws')}${path}`
+
 /** The API's errors, by tag, with their status */
 const STATUS: Record<ApiError['_tag'], number> = {
 	InvalidInput: 400,
@@ -173,6 +177,11 @@ export function syncApi(server: string, token = '', fetchImpl: Fetch = fetch) {
 			readonly entries: Readonly<Record<string, unknown>>
 			readonly missing: ReadonlyArray<string>
 		}> => run(api.entries['entries.read']({ payload: { ids } })),
+
+		// ---------- Live libraries ----------
+		/** Leave to open a browser's live library once (liveSocketUrl), within a minute */
+		liveTicket: (browserId: string) =>
+			run(api.live['live.ticket']({ payload: { browser: browserId } })),
 	}
 }
 

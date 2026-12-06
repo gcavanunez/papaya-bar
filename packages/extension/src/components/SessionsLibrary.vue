@@ -18,7 +18,8 @@ import {
 	getSession,
 	getSessionData,
 } from '@papaya/features/sessions/library/store'
-import { syncApi } from '@papaya/protocol/promise'
+import { liveSocketUrl, syncApi } from '@papaya/protocol/promise'
+import { followLive } from '@papaya/features/sessions/live'
 import { openPushedLibrary } from '@papaya/features/sessions/pushed'
 
 const props = defineProps<{ browserId?: string; choices: BrowserChoice[] }>()
@@ -52,6 +53,16 @@ if (!props.browserId) {
 			}),
 			indexRoute: () => ({ name: 'sessions', query: { browser: browserId } }),
 			browsers: choices,
+			// That browser's live library, as it changes there
+			follow: (onUpdate) =>
+				followLive({
+					async url() {
+						const { server, token } = sync.connection.value
+						const { path } = await syncApi(server, token).liveTicket(browserId)
+						return liveSocketUrl(server, path)
+					},
+					onUpdate,
+				}),
 			async openCopy(lib, id, checkpointId) {
 				try {
 					const windowId = (await chrome.windows.getCurrent().catch(() => null))?.id

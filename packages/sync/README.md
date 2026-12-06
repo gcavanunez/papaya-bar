@@ -138,12 +138,28 @@ cookie may do everything but push.
 | `POST /api/entries`                           | `{ entries: { id: content } }` → `{ stored, kept }`                                              |
 | `POST /api/entries/read`                      | `{ ids }` → `{ entries, missing }`                                                               |
 | `POST /api/pushes`                            | `{ parent, name, epoch, revision, schemaVersion, openSessionId, entries, index }` → 201 the push |
+| `POST /api/live/ticket`                       | `{ browser }` → `{ path, writer, expires }`: open that browser's live library once (below)       |
 
 A push goes as git sends one: ask which saved tabs are missing, upload them (in batches under
 8 MB), then commit. The commit names its `parent`, the push it follows; if that isn't the browser's
 latest (a copied profile pushed in between) it's refused with `StalePush`, and if it refers to
 saved tabs not uploaded yet, with `MissingEntries`. Saved tabs never change, so one uploaded twice
 keeps the first.
+
+## Live libraries
+
+Besides its pushes, each browser keeps its library live on papaya-sync, so your other browsers and
+the dashboard see it change as it changes (`src/live.ts`). It's TinyBase's own sync: a
+`MergeableStore` of the library's index per browser, synchronized over a WebSocket by TinyBase's
+`WsServer`, which runs on Bun's WebSockets through a small adapter and keeps each browser's store
+in the service's SQLite file, a `live_…` table each.
+
+A WebSocket is opened at `/api/live/socket?ticket=…`, with a ticket from `POST /api/live/ticket`:
+one use, within a minute, for one of your browsers. The browser itself may write its own library;
+anyone else (your other browsers, the dashboard) only follows it, and TinyBase refuses what they
+write. The extension's background worker writes: on each change it uploads the saved tabs the
+server hasn't got, then sends the index, and closes the WebSocket after 30 quiet seconds. Pushes
+go on as before, and still keep every version; the live library is only the latest.
 
 ## How pushes are kept
 

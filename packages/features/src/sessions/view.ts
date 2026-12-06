@@ -11,7 +11,9 @@
  */
 import {
 	computed,
+	getCurrentScope,
 	inject,
+	onScopeDispose,
 	provide,
 	ref,
 	type Component,
@@ -32,6 +34,7 @@ import {
 	type SessionSummary,
 } from './library/store'
 import type { PushInfo } from '@papaya/protocol/promise'
+import { isNewer, type LiveIndex } from './live'
 import type { PushedLibrary } from './pushed'
 
 /** A browser to look at, for the switcher */
@@ -49,6 +52,8 @@ export interface PushedBrowser {
 	id: string
 	name: string
 	push: PushInfo
+	/** When its live library last changed what's shown, if it has since the push */
+	liveAt?: number
 }
 
 /** The extension's own parts the pages show with its library; Chrome is theirs alone */
@@ -128,6 +133,12 @@ export function pushedView(options: {
 	browsers?: Ref<BrowserChoice[]>
 	openCopy?: (lib: Library, id: string, checkpointId?: string) => Promise<void>
 	copyHere?: (lib: Library, id: string, checkpointId?: string) => Promise<void>
+	/**
+	 * Follow that browser's live library once the push is open (followLive): each update
+	 * newer than what's shown replaces it. Returns a function that stops following, which
+	 * runs when the pages go.
+	 */
+	follow?: (onUpdate: (live: LiveIndex) => void) => () => void
 }): LibraryView {
 	const pushed = ref<PushedBrowser | null>(null)
 	const ready = ref(false)
@@ -135,6 +146,15 @@ export function pushedView(options: {
 	const revision = ref(0)
 	const openError = ref('')
 	let opened: Library | null = null
+	let stopFollowing: (() => void) | undefined
+	let stopped = false
+	if (getCurrentScope())
+		onScopeDispose(() => {
+			stopped = true
+			stopFollowing?.()
+		})
+	/** What's shown now, as its epoch, revision and time: the push, then each live update */
+	let shown = { epoch: '', revision: 0, at: '' }
 	const loading = options.load().then(
 		({ lib, push, browser }) => {
 			opened = lib
@@ -142,6 +162,21 @@ export function pushedView(options: {
 			sessions.value = listSessions(lib)
 			revision.value++
 			ready.value = true
+			shown = { epoch: push.epoch, revision: push.revision, at: push.at }
+			if (options.follow && !stopped)
+				stopFollowing = options.follow(async (live) => {
+					if (!isNewer(live, shown) || !pushed.value) return
+					shown = {
+						epoch: live.epoch,
+						revision: live.revision,
+						at: new Date(live.at).toISOString(),
+					}
+					lib.store.setContent(live.content)
+					await lib.device.set({ openSessionId: live.openSessionId })
+					pushed.value = { ...pushed.value, liveAt: Date.now() }
+					sessions.value = listSessions(lib)
+					revision.value++
+				})
 			return lib
 		},
 		(error) => {
