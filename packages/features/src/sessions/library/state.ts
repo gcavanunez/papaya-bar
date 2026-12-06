@@ -21,11 +21,6 @@ export interface StateStore<T extends object> {
 export interface DeviceState {
 	/** Which session this browser's windows belong to; '' means Home */
 	openSessionId: string
-	/**
-	 * Set by the upgrade to checkpoints: the next autosave takes what is open as the open
-	 * session's, since before it the open windows were the session by definition
-	 */
-	adoptLive: boolean
 	/** This browser, as your other browsers will know it; made when the library first opens */
 	browserId: string
 	/** "Chrome on macOS" until you name it ("MacBook") in Settings */
@@ -34,7 +29,6 @@ export interface DeviceState {
 
 export const DEVICE_DEFAULTS: DeviceState = {
 	openSessionId: '',
-	adoptLive: false,
 	browserId: '',
 	browserName: '',
 }

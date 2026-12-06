@@ -7,22 +7,14 @@
  * worker is the only writer, and stores the whole index after each piece of work that
  * changed it. Pages follow it: they replace their copy when the stored revision goes up,
  * or the epoch changes, so a late or repeated change never takes a page backwards.
- *
- * Schemas 1 to 4 kept the index as a TinyBase mergeable store under OLD_INDEX_KEY, with
- * a mark for everything ever deleted. The worker converts it once (fromMergeable) and
- * leaves it as it was, as the copy to go back to.
  */
-import {
-	createMergeableStore,
-	type Content,
-	type MergeableContent,
-	type Store,
-	type Tables,
-	type Values,
-} from 'tinybase'
+import type { Content, Store, Tables, Values } from 'tinybase'
 
 export const INDEX_KEY = 'library:store'
-/** Where schemas 1 to 4 kept the index, as a mergeable store */
+/**
+ * Where Papaya kept the index until Nov 29, 2026, as a TinyBase mergeable store. Builds
+ * since converted it to INDEX_KEY and left it there; one with nothing converted is refused.
+ */
 export const OLD_INDEX_KEY = 'library:index'
 
 type StorageListener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => void
@@ -95,8 +87,7 @@ export async function followLibraryIndex(store: Store) {
 
 /**
  * Where a stored index is kept as it was before an upgrade changed it, in case one goes
- * wrong: one copy per schema it was at. (An index still in the mergeable form needs no
- * copy: it's converted and left as it was.)
+ * wrong: one copy per schema it was at
  */
 export const INDEX_COPY_PREFIX = 'library:store:schema-'
 
@@ -108,44 +99,4 @@ export async function keepIndexCopy(index: StoredIndex): Promise<void> {
 	await chrome.storage.local.set({
 		[key]: { epoch: index.epoch, revision: index.revision, tables, values },
 	})
-}
-
-// ==================== The mergeable index of schemas 1 to 4 ====================
-
-type Stamped = [unknown, ...unknown[]]
-type Stamps<T> = [Record<string, T>, ...unknown[]]
-const revive = ([value, ...stamps]: Stamped): Stamped => [value ?? undefined, ...stamps]
-const each = <T, U>([things, ...stamps]: Stamps<T>, change: (thing: T) => U): Stamps<U> => [
-	Object.fromEntries(Object.entries(things ?? {}).map(([id, thing]) => [id, change(thing)])),
-	...stamps,
-]
-
-/**
- * A mergeable index as TinyBase wrote it, from what was stored. chrome.storage keeps
- * JSON, which turns TinyBase's mark for a deleted cell or value (`undefined`) into
- * `null`, and TinyBase reads a `null` cell that has a default as that default: a deleted
- * session would come back as an empty one, named ''. No schema here allows `null`, so
- * each `null` is a deletion again. Older backup files are JSON too, and read the same way.
- */
-function fromStored(stored: unknown): MergeableContent | undefined {
-	if (!Array.isArray(stored) || !Array.isArray(stored[0]) || !Array.isArray(stored[1]))
-		return undefined
-	const [tables, values] = stored as [Stamps<Stamps<Stamps<Stamped>>>, Stamps<Stamped>]
-	return [
-		each(tables, (table) => each(table, (row) => each(row, revive))),
-		each(values, revive),
-	] as unknown as MergeableContent
-}
-
-/**
- * The plain content of a mergeable index (stored, or in an older backup file): what it
- * holds now, without the marks for what was deleted. Tables and cells no schema declares
- * are kept, for the upgrade to move.
- */
-export function fromMergeable(stored: unknown): Content | undefined {
-	const content = fromStored(stored)
-	if (!content) return undefined
-	const store = createMergeableStore()
-	store.setMergeableContent(content)
-	return store.getContent()
 }

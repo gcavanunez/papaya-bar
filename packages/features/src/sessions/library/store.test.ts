@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { planMigration } from './migrate'
 import { parsePreview, type SessionContent } from './model'
 import {
 	CAREFUL_CHECKPOINT_MS,
 	MAX_CHECKPOINTS,
 	ROUTINE_CHECKPOINT_MS,
 	addCheckpoint,
-	applyMigration,
 	createLibrary,
 	createSession,
 	deleteSession,
@@ -15,7 +13,6 @@ import {
 	getOpenSessionId,
 	getSession,
 	getSessionData,
-	isMigrated,
 	listCheckpoints,
 	listSessions,
 	markOpen,
@@ -24,6 +21,7 @@ import {
 	restoreCheckpoint,
 	setContent,
 	setStatus,
+	startLibrary,
 	updateSession,
 	type Library,
 } from './store'
@@ -56,42 +54,20 @@ async function expectSingleOwners(lib: Library) {
 }
 
 describe('library store', () => {
-	it('takes a planned migration and lists it without opening contents', async () => {
+	it('starts a new library at the current schema, and lists it without opening contents', async () => {
 		const lib = createLibrary()
-		const result = planMigration({
-			store: undefined,
-			savedSessions: [
-				[
-					'08:35 am 09/24/2022',
-					{ title: 'Old', tabs: [{ url: 'https://a.com', windowId: 1 }] },
-				],
-				[
-					'08:35 am 09/24/2024',
-					{ title: 'Newer', tabs: [{ url: 'https://b.com', windowId: 1 }] },
-				],
-			],
-			now: 1_000,
-		})
-		expect(isMigrated(lib)).toBe(false)
-		await applyMigration(lib, result, 2_000)
-		// Applying again (another page at the same time) changes nothing
-		await applyMigration(lib, result, 2_000)
-		expect(isMigrated(lib)).toBe(true)
-		// Most recently used first (Home was "opened" at the fake time 1000)
-		expect(listSessions(lib).map((s) => s.name)).toEqual(['Newer', 'Old', 'Home'])
-		expect(listSessions(lib, { status: 'closed' }).map((s) => s.name)).toEqual(['Newer', 'Old'])
-		// The planned open session becomes this device's, and the index no longer says it
-		expect(getOpenSessionId(lib)).toBe('home')
-		expect(getSession(lib, 'home')?.status).toBe('open')
+		startLibrary(lib, 2_000)
 		expect(lib.store.getValues()).toEqual({ schemaVersion: 4, migratedAt: 2_000 })
-		for (const row of Object.values(lib.store.getTable('sessions'))) {
-			expect(row).not.toHaveProperty('status')
-			expect(row).not.toHaveProperty('headVersionId')
-		}
-		const newer = listSessions(lib, { status: 'closed' })[0]
-		expect(urlsOf(await getSessionData(lib, newer.id))).toEqual(['https://b.com'])
-		// Each saved session's only version is its content; none is a checkpoint
-		expect(lib.store.getTable('versions')).toEqual({})
+		expect(lib.store.getTables()).toEqual({})
+		const old = await createSession(lib, { name: 'Old' }, data('https://a.com'), 1_000)
+		const newer = await createSession(lib, { name: 'Newer' }, data('https://b.com'), 3_000)
+		ensureHome(lib, 500)
+		await markOpen(lib, 'home', 1_500)
+		// Most recently used first
+		expect(listSessions(lib).map((s) => s.name)).toEqual(['Newer', 'Home', 'Old'])
+		expect(listSessions(lib, { status: 'closed' }).map((s) => s.id)).toEqual([newer, old])
+		expect(getSession(lib, 'home')?.status).toBe('open')
+		expect(urlsOf(await getSessionData(lib, newer))).toEqual(['https://b.com'])
 		expect(lib.store.getTable('checkpoints')).toEqual({})
 		expect(await lib.blobs.ids()).toHaveLength(2)
 		await expectSingleOwners(lib)
@@ -174,19 +150,6 @@ describe('library store', () => {
 		await markOpen(lib, a)
 		await deleteSession(lib, b)
 		expect(getOpenSessionId(lib)).toBe(a)
-	})
-
-	it('moves a planned Parked session in as an ordinary one', async () => {
-		const lib = createLibrary()
-		const result = planMigration({
-			store: undefined,
-			savedSessions: [],
-			parkQueue: [{ url: 'https://later.com' }],
-			now: 1_000,
-		})
-		expect(result.sessions.parked.kind).toBe('parked')
-		await applyMigration(lib, result, 2_000)
-		expect(getSession(lib, 'parked')).toMatchObject({ kind: 'normal', tabCount: 1 })
 	})
 
 	it('creates Home once, when first needed', () => {

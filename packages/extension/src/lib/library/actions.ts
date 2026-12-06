@@ -163,8 +163,6 @@ export interface LinkDecision {
 	linked: boolean
 	/** How saving it treats the content it replaces */
 	mode: ContentMode
-	/** The first save after the upgrade to checkpoints; clear `adoptLive` once it is written */
-	adopting: boolean
 }
 
 /**
@@ -174,9 +172,6 @@ export interface LinkDecision {
  * half of them are gone or CAREFUL_LOST_TABS or more are (a window of them closed, say),
  * and on the save that links while some are still missing (Chrome
  * restoring them late, say), so what it replaces is kept.
- *
- * Right after the upgrade, what's open is taken as the session's once, unless it has no
- * real tabs and the session has: an empty window never overwrites a session.
  */
 export async function decideLink(
 	lib: Library,
@@ -185,20 +180,13 @@ export async function decideLink(
 	now = Date.now(),
 ): Promise<LinkDecision> {
 	const { saved: total, open } = compareTabs(saved, capture)
-	if (lib.device.get().adoptLive) {
-		if (!total || capture.tabs.some((tab) => isRealUrl(tab.url))) {
-			await setLink(lib, 'linked', now)
-			return { linked: true, mode: 'always', adopting: true }
-		}
-		await lib.device.set({ adoptLive: false })
-	}
 	const lost = (total - open) * 2 > total || total - open >= CAREFUL_LOST_TABS
 	if (getLink(lib) === 'linked') {
-		return { linked: true, mode: lost ? 'careful' : 'routine', adopting: false }
+		return { linked: true, mode: lost ? 'careful' : 'routine' }
 	}
 	const linked = !total || open * 2 >= total
 	await setLink(lib, linked ? 'linked' : 'unlinked', now)
-	return { linked, mode: open < total ? 'careful' : 'routine', adopting: false }
+	return { linked, mode: open < total ? 'careful' : 'routine' }
 }
 
 /**
@@ -216,18 +204,13 @@ export async function saveLinked(
 	const decision = await decideLink(lib, saved, capture, now)
 	if (!decision.linked) return { linked: false, changed: false }
 	const data = keepKnownTitles(saved, capture)
-	const { changed } = await setContent(lib, sessionId, data, decision.mode, {
-		reason: decision.adopting ? 'upgrade' : reason,
-		now,
-	})
-	if (decision.adopting) await lib.device.set({ adoptLive: false })
+	const { changed } = await setContent(lib, sessionId, data, decision.mode, { reason, now })
 	return { linked: true, changed }
 }
 
 /** The open windows are now the open session's */
 async function settleLinked(lib: Library, now: number): Promise<void> {
 	await setLink(lib, 'linked', now)
-	if (lib.device.get().adoptLive) await lib.device.set({ adoptLive: false })
 }
 
 /**
@@ -306,13 +289,8 @@ export async function saveOpenAs(lib: Library, name: string, now = Date.now()): 
 	const saved = (await getSessionData(lib, fromId)) ?? emptyContent()
 	const decision = await decideLink(lib, saved, capture, now)
 	const id = await createSession(lib, { name }, capture, now)
-	if (decision.linked && fromId === HOME_ID && getSession(lib, HOME_ID)) {
-		// Right after the upgrade, Home's last saved tabs may differ from what's open: kept
-		await setContent(lib, HOME_ID, emptyContent(), decision.adopting ? 'always' : 'never', {
-			reason: 'upgrade',
-			now,
-		})
-	}
+	if (decision.linked && fromId === HOME_ID && getSession(lib, HOME_ID))
+		await setContent(lib, HOME_ID, emptyContent(), 'never', { now })
 	await markOpen(lib, id, now)
 	await settleLinked(lib, now)
 	return id

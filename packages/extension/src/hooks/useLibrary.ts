@@ -8,7 +8,6 @@ import { toast } from 'vue-sonner'
 import { pluralize, timeAgo } from '@papaya/features/format'
 import { openCopy as openCopyOf } from '@/lib/library/actions'
 import { getLibrary, sendCommand } from '@/lib/library/client'
-import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
 import type { SessionContent } from '@papaya/features/sessions/library/model'
 import {
 	HOME_ID,
@@ -18,7 +17,6 @@ import {
 	getOpenSessionId,
 	getSession,
 	getSessionData,
-	isMigrated,
 	lastUsed,
 	listCheckpoints,
 	listSessions,
@@ -32,7 +30,6 @@ import type { Link } from '@papaya/features/sessions/library/state'
 const lib = shallowRef<Library | null>(null)
 const sessions = ref<SessionSummary[]>([])
 const openId = ref('')
-const migrated = ref(false)
 const ready = ref(false)
 /** Whether the open windows are the open session's tabs (`unlinked`: Chrome came back without them) */
 const link = ref<Link>('unknown')
@@ -67,7 +64,6 @@ function refresh(): void {
 	if (!lib.value) return
 	sessions.value = listSessions(lib.value)
 	openId.value = getOpenSessionId(lib.value)
-	migrated.value = isMigrated(lib.value)
 	link.value = getLink(lib.value)
 	linkAt.value = lib.value.runtime.get().linkAt
 	browserName.value = lib.value.device.get().browserName
@@ -434,11 +430,6 @@ export function useLibrary() {
 		await sendCommand('saveEdits', { sessionId: id, data })
 	}
 
-	/** The move-in: this page planned it from the old stores; the worker applies it */
-	async function applyMove(result: MigrationResult): Promise<void> {
-		await sendCommand('moveIn', { plan: result })
-	}
-
 	/** Rename this browser; an empty name goes back to the default ("Chrome on macOS") */
 	async function renameBrowser(name: string): Promise<void> {
 		await sendCommand('renameBrowser', { name })
@@ -446,7 +437,6 @@ export function useLibrary() {
 
 	return {
 		ready,
-		migrated,
 		sessions,
 		openSession,
 		switchable,
@@ -491,7 +481,6 @@ export function useLibrary() {
 		remove,
 		restoreCheckpoint,
 		saveEdits,
-		applyMove,
 		saveGroupAsSession,
 		saveGroupsAsSessions,
 	}

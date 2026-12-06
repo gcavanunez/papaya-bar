@@ -5,19 +5,17 @@
 import { markRaw, ref, type Ref } from 'vue'
 import type { BrowserChoice, LibraryView, LocalParts } from '@papaya/features/sessions/view'
 import LibraryError from '@/components/LibraryError.vue'
-import LibraryMoveCard from '@/components/LibraryMoveCard.vue'
 import SavedStatus from '@/components/SavedStatus.vue'
 import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
 import { useLibrary } from './useLibrary'
 
-const parts: LocalParts = markRaw({ LibraryError, LibraryMoveCard, SavedStatus, UnlinkedBanner })
+const parts: LocalParts = markRaw({ LibraryError, SavedStatus, UnlinkedBanner })
 
 export function localView(browsers: Ref<BrowserChoice[]> = ref([])): LibraryView {
 	const lib = useLibrary()
 	return {
 		pushed: ref(null),
 		ready: lib.ready,
-		migrated: lib.migrated,
 		sessions: lib.sessions,
 		openSession: lib.openSession,
 		archived: lib.archived,

@@ -10,16 +10,13 @@
 import * as actions from './actions'
 import { importLibrary, type LibraryBackup } from './backup'
 import { COMMAND_MESSAGE, OPEN_MESSAGE, type WorkerReply } from './client'
-import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
 import * as groups from './groups'
 import { renameBrowser } from './identity'
 import type { LibrarySession, SessionContent } from '@papaya/features/sessions/library/model'
 import { openLibrary, type WriterLibrary } from './runtime'
 import {
-	applyMigration,
 	createSession,
 	deleteSession,
-	isMigrated,
 	setContent,
 	setStatus,
 	updateSession,
@@ -72,18 +69,9 @@ const commands = {
 	/** Undo saving a group; `windowId`: where it was, to reopen it there */
 	undoSaveGroup: (lib: Library, a: { sessionId: string; windowId?: number }) =>
 		groups.undoSaveGroup(lib, a.sessionId, a.windowId),
-	/**
-	 * The move-in from the old stores, planned by a page (only pages can read them). Only
-	 * once: a late second plan must not reset what has been saved since.
-	 */
-	moveIn: async (lib: Library, a: { plan: MigrationResult }) => {
-		if (!isMigrated(lib)) await applyMigration(lib, a.plan)
-	},
-	/** A backup's library part, or an old backup planned as a move-in, read by a page */
-	importLibrary: (
-		lib: Library,
-		a: { source: LibraryBackup | MigrationResult; mode: 'replace' | 'merge' },
-	) => importLibrary(lib, a.source, a.mode),
+	/** A backup's library part, read by a page */
+	importLibrary: (lib: Library, a: { source: LibraryBackup; mode: 'replace' | 'merge' }) =>
+		importLibrary(lib, a.source, a.mode),
 	/** This browser's name, as your other browsers will see it; '' goes back to the default */
 	renameBrowser: (lib: Library, a: { name: string }) => renameBrowser(lib.device, a.name),
 }

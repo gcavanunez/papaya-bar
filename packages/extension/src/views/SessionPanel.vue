@@ -27,7 +27,6 @@ import AppMenuItem from '@papaya/ui/menu/AppMenuItem.vue'
 import AppMenuItems from '@papaya/ui/menu/AppMenuItems.vue'
 import EmptyState from '@papaya/ui/EmptyState.vue'
 import LibraryError from '@/components/LibraryError.vue'
-import LibraryMoveCard from '@/components/LibraryMoveCard.vue'
 import SavedStatus from '@/components/SavedStatus.vue'
 import SearchInput from '@papaya/ui/forms/SearchInput.vue'
 import SmartGroupReview from '@/components/SmartGroupReview.vue'
@@ -35,7 +34,7 @@ import UnlinkedBanner from '@/components/UnlinkedBanner.vue'
 import { groupDot } from '@papaya/features/groupColors'
 
 const {
-	migrated,
+	ready,
 	openSession,
 	switchable,
 	homeId,
@@ -182,11 +181,10 @@ onUnmounted(() => {
 
 		<div class="flex-1 space-y-4 overflow-y-auto p-4">
 			<LibraryError compact />
-			<LibraryMoveCard compact />
 			<UnlinkedBanner compact />
 
 			<!-- The open session -->
-			<section v-if="migrated" class="card p-3" aria-label="Open session">
+			<section v-if="ready" class="card p-3" aria-label="Open session">
 				<div class="flex items-center gap-2">
 					<HomeIcon
 						v-if="isHome"
@@ -293,7 +291,7 @@ onUnmounted(() => {
 							Regroup all
 						</button>
 						<button
-							v-if="migrated && otherGroupIds.length"
+							v-if="ready && otherGroupIds.length"
 							type="button"
 							class="dark:text-vercel-accents-5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
 							:title="
@@ -363,7 +361,7 @@ onUnmounted(() => {
 							</span>
 						</button>
 						<AppButton
-							v-if="migrated"
+							v-if="ready"
 							intent="ghost"
 							size="xs"
 							square
@@ -403,7 +401,7 @@ onUnmounted(() => {
 			</section>
 
 			<!-- Sessions to switch to -->
-			<section v-if="migrated && visibleSessions.length">
+			<section v-if="ready && visibleSessions.length">
 				<div class="mb-2 flex items-center justify-between">
 					<p class="section-label">Sessions · {{ matchingSessions.length }}</p>
 					<button

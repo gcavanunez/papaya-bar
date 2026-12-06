@@ -16,7 +16,6 @@ import {
 	forgetIfOpen,
 	getOpenSessionId,
 	getSession,
-	isMigrated,
 	setLink,
 	type Library,
 } from '@papaya/features/sessions/library/store'
@@ -30,8 +29,6 @@ export const MAX_WAIT_MS = 10_000
 export const RETITLE_QUIET_MS = 15_000
 
 export type TickResult =
-	/** The library has not been moved in yet */
-	| 'not-moved-in'
 	/** No normal window is open: nothing to save, and whether one is linked is unknown */
 	| 'no-window'
 	/** What's open is not the open session's: nothing saved */
@@ -46,7 +43,6 @@ export type TickResult =
  * storage when nothing changed.
  */
 export async function autosaveTick(lib: Library, now = Date.now()): Promise<TickResult> {
-	if (!isMigrated(lib)) return 'not-moved-in'
 	const windows = await chrome.windows.getAll({ windowTypes: ['normal'] })
 	if (!windows.length) {
 		await setLink(lib, 'unknown', now)

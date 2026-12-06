@@ -102,8 +102,9 @@ describe('following another browser', () => {
 		expect(view.openSession.value?.id).toBe('home')
 		expect(view.pushed.value?.liveAt).toBeGreaterThan(0)
 
-		// One older than what's shown changes nothing
+		// One older than what's shown changes nothing, nor one at another schema
 		send!(live({ content: index({ old: 'Old' }), revision: 5 }))
+		send!(live({ content: [index({ newer: 'Newer' })[0], { schemaVersion: 5 }], revision: 9 }))
 		await nextTick()
 		expect(view.sessions.value.map((s) => s.name).sort()).toEqual(['Home', 'Trip to Lisbon'])
 

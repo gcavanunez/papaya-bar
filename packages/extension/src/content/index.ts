@@ -41,14 +41,16 @@ chrome.runtime.onMessage.addListener(function (request, _sender, sendResponse) {
 installPalette()
 
 function installPalette(): void {
-	const w = window as unknown as { __papayaPaletteInstalled?: boolean; __papayaPalette?: () => void }
+	const w = window as unknown as {
+		__papayaPaletteInstalled?: boolean
+		__papayaPalette?: () => void
+	}
 	if (w.__papayaPaletteInstalled) return
 	if (window.top !== window.self) return
 	w.__papayaPaletteInstalled = true
 
 	interface Model {
 		groups: { id: number; title: string; color: string; tabCount: number }[]
-		migrated: boolean
 		sessions: {
 			id: string
 			name: string
@@ -128,10 +130,15 @@ function installPalette(): void {
 	const esc = (s: string) =>
 		String(s).replace(
 			/[&<>"']/g,
-			(c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string,
+			(c) =>
+				({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+					c
+				] as string,
 		)
 	const favIcon = (url: string) =>
-		url ? `<img class="fav" src="${esc(url)}" alt="" />` : '<span class="dot" style="background:#cbd5e1"></span>'
+		url
+			? `<img class="fav" src="${esc(url)}" alt="" />`
+			: '<span class="dot" style="background:#cbd5e1"></span>'
 
 	function ensureDom() {
 		if (host) return
@@ -187,17 +194,15 @@ function installPalette(): void {
 				},
 			)
 		}
-		if (model.migrated) {
-			cmds.push({
-				label: 'Save open tabs as a new session…',
-				sub: 'command',
-				icon: cmd,
-				run: () => {
-					const name = window.prompt('Name this session')
-					if (name && name.trim()) act({ type: 'palette.saveAs', name: name.trim() })
-				},
-			})
-		}
+		cmds.push({
+			label: 'Save open tabs as a new session…',
+			sub: 'command',
+			icon: cmd,
+			run: () => {
+				const name = window.prompt('Name this session')
+				if (name && name.trim()) act({ type: 'palette.saveAs', name: name.trim() })
+			},
+		})
 		cmds.forEach((c) => matches(c.label) && out.push(c))
 
 		model.sessions

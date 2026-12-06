@@ -27,7 +27,7 @@ import { toast } from 'vue-sonner'
 import { useLibraryView } from './view'
 import { useGlobalConfirm } from '@papaya/ui/useGlobalConfirm'
 import { pluralize, recencyBucket, timeAgo } from '../format'
-import { savedSessionToData, type OldSavedSession } from './library/migrate'
+import { readSessionFile, type SessionFile } from './library/sessionFile'
 import { parsePreview, type SessionContent } from './library/model'
 import type { SessionSummary } from './library/store'
 import { button } from '@papaya/ui/button'
@@ -44,7 +44,6 @@ import TabFavicon from '../TabFavicon.vue'
 const view = useLibraryView()
 const {
 	ready,
-	migrated,
 	sessions,
 	openSession,
 	archived,
@@ -160,8 +159,8 @@ async function onFileChange(event: Event) {
 	input.value = ''
 	if (!file) return
 	try {
-		const parsed = JSON.parse(await file.text()) as OldSavedSession
-		const data: SessionContent = savedSessionToData(parsed)
+		const parsed = JSON.parse(await file.text()) as SessionFile
+		const data: SessionContent = readSessionFile(parsed)
 		const name = parsed.title?.trim() || file.name.replace(/\.json$/, '')
 		await local?.createSession({ name, description: parsed.description ?? '' }, data)
 		toast(`Imported ${name}`)
@@ -190,7 +189,6 @@ async function onFileChange(event: Event) {
 				</AppButton>
 				<AppButton
 					intent="primary"
-					:disabled="!migrated"
 					title="Save your open tabs as a new session; they stay open"
 					@click="local.saveCopy()"
 				>
@@ -212,7 +210,6 @@ async function onFileChange(event: Event) {
 		<div class="mt-6 max-w-xl space-y-4 empty:hidden">
 			<template v-if="local">
 				<component :is="local.parts.LibraryError" />
-				<component :is="local.parts.LibraryMoveCard" />
 				<component :is="local.parts.UnlinkedBanner" />
 			</template>
 			<PushedNotice v-else-if="pushed" :pushed="pushed" />
@@ -224,198 +221,190 @@ async function onFileChange(event: Event) {
 			</p>
 		</div>
 
-		<template v-if="migrated">
-			<div class="mt-6 flex flex-wrap items-center gap-3">
-				<div class="w-full max-w-sm">
-					<SearchInput
-						v-model="search"
-						placeholder="Search sessions and the tabs in them…"
-					/>
-				</div>
-				<button
-					v-if="archived.length || showArchived"
-					type="button"
-					class="dark:text-vercel-accents-5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
-					:aria-pressed="showArchived"
-					@click="showArchived = !showArchived"
-				>
-					{{ showArchived ? '← All sessions' : `Archived (${archived.length})` }}
-				</button>
+		<div class="mt-6 flex flex-wrap items-center gap-3">
+			<div class="w-full max-w-sm">
+				<SearchInput v-model="search" placeholder="Search sessions and the tabs in them…" />
 			</div>
+			<button
+				v-if="archived.length || showArchived"
+				type="button"
+				class="dark:text-vercel-accents-5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
+				:aria-pressed="showArchived"
+				@click="showArchived = !showArchived"
+			>
+				{{ showArchived ? '← All sessions' : `Archived (${archived.length})` }}
+			</button>
+		</div>
 
-			<div v-if="sections.length" class="mt-6 space-y-8">
-				<section v-for="section in sections" :key="section.label">
-					<h2 class="section-label mb-2">{{ section.label }}</h2>
-					<ul
-						role="list"
-						class="card dark:divide-vercel-accents-2/60 divide-y divide-slate-100 overflow-clip"
+		<div v-if="sections.length" class="mt-6 space-y-8">
+			<section v-for="section in sections" :key="section.label">
+				<h2 class="section-label mb-2">{{ section.label }}</h2>
+				<ul
+					role="list"
+					class="card dark:divide-vercel-accents-2/60 divide-y divide-slate-100 overflow-clip"
+				>
+					<li
+						v-for="{ session, matches, icons } in section.rows"
+						:key="session.id"
+						class="dark:hover:bg-vercel-accents-1 group relative flex items-center gap-4 px-4 py-3 transition-colors hover:bg-slate-50"
 					>
-						<li
-							v-for="{ session, matches, icons } in section.rows"
-							:key="session.id"
-							class="dark:hover:bg-vercel-accents-1 group relative flex items-center gap-4 px-4 py-3 transition-colors hover:bg-slate-50"
-						>
-							<div class="flex w-[4.5rem] shrink-0 -space-x-1.5">
-								<span
-									v-if="session.kind === 'home'"
-									class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
-								>
-									<HomeIcon class="size-3.5 text-slate-400" aria-hidden="true" />
-								</span>
-								<span
-									v-for="(icon, index) in icons"
-									:key="index"
-									class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
-								>
-									<TabFavicon :src="icon.favIconUrl" :url="icon.url" />
-								</span>
-							</div>
-
-							<div class="min-w-0 flex-1">
-								<router-link
-									:to="view.sessionRoute(session.id)"
-									class="block truncate text-sm font-medium text-slate-900 after:absolute after:inset-0 focus-visible:outline-none dark:text-white"
-								>
-									{{ session.name }}
-								</router-link>
-								<p
-									class="dark:text-vercel-accents-5 mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500"
-								>
-									<span>{{ pluralize(session.tabCount, 'tab') }}</span>
-									<span aria-hidden="true">·</span>
-									<time :title="exact(lastUsed(session))">
-										{{
-											session.status === 'open'
-												? pushed
-													? 'open there'
-													: 'open now'
-												: relative(lastUsed(session))
-										}}
-									</time>
-									<template v-if="session.description">
-										<span aria-hidden="true">·</span>
-										<span class="truncate">{{ session.description }}</span>
-									</template>
-								</p>
-							</div>
-
+						<div class="flex w-[4.5rem] shrink-0 -space-x-1.5">
 							<span
-								v-if="matches"
-								class="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+								v-if="session.kind === 'home'"
+								class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
 							>
-								{{ pluralize(matches, 'match', 'matches') }}
+								<HomeIcon class="size-3.5 text-slate-400" aria-hidden="true" />
 							</span>
+							<span
+								v-for="(icon, index) in icons"
+								:key="index"
+								class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
+							>
+								<TabFavicon :src="icon.favIconUrl" :url="icon.url" />
+							</span>
+						</div>
 
-							<div class="relative z-10 flex shrink-0 items-center gap-1">
-								<span
-									v-if="session.status === 'open'"
-									class="bg-papaya-900/10 text-papaya-900 rounded-full px-2 py-0.5 text-[11px] font-medium"
+						<div class="min-w-0 flex-1">
+							<router-link
+								:to="view.sessionRoute(session.id)"
+								class="block truncate text-sm font-medium text-slate-900 after:absolute after:inset-0 focus-visible:outline-none dark:text-white"
+							>
+								{{ session.name }}
+							</router-link>
+							<p
+								class="dark:text-vercel-accents-5 mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500"
+							>
+								<span>{{ pluralize(session.tabCount, 'tab') }}</span>
+								<span aria-hidden="true">·</span>
+								<time :title="exact(lastUsed(session))">
+									{{
+										session.status === 'open'
+											? pushed
+												? 'open there'
+												: 'open now'
+											: relative(lastUsed(session))
+									}}
+								</time>
+								<template v-if="session.description">
+									<span aria-hidden="true">·</span>
+									<span class="truncate">{{ session.description }}</span>
+								</template>
+							</p>
+						</div>
+
+						<span
+							v-if="matches"
+							class="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+						>
+							{{ pluralize(matches, 'match', 'matches') }}
+						</span>
+
+						<div class="relative z-10 flex shrink-0 items-center gap-1">
+							<span
+								v-if="session.status === 'open'"
+								class="bg-papaya-900/10 text-papaya-900 rounded-full px-2 py-0.5 text-[11px] font-medium"
+							>
+								Open
+							</span>
+							<AppButton
+								v-else-if="local && session.status !== 'archived'"
+								size="sm"
+								:title="`Switch to ${session.name}: ${openSession?.name ?? 'the open session'} is saved and closed`"
+								@click="local.switchTo(session.id)"
+							>
+								<ArrowsRightLeftIcon class="size-3.5" aria-hidden="true" />
+								Switch to
+							</AppButton>
+							<Menu as="div" class="relative">
+								<MenuButton
+									:class="button({ intent: 'ghost', size: 'sm', square: true })"
+									title="More"
 								>
-									Open
-								</span>
-								<AppButton
-									v-else-if="local && session.status !== 'archived'"
-									size="sm"
-									:title="`Switch to ${session.name}: ${openSession?.name ?? 'the open session'} is saved and closed`"
-									@click="local.switchTo(session.id)"
-								>
-									<ArrowsRightLeftIcon class="size-3.5" aria-hidden="true" />
-									Switch to
-								</AppButton>
-								<Menu as="div" class="relative">
-									<MenuButton
-										:class="
-											button({ intent: 'ghost', size: 'sm', square: true })
+									<span class="sr-only">More actions</span>
+									<EllipsisHorizontalIcon class="size-4" aria-hidden="true" />
+								</MenuButton>
+								<AppMenuItems width="w-52">
+									<AppMenuItem
+										v-if="
+											view.openCopy && (pushed || session.status !== 'open')
 										"
-										title="More"
+										:icon="ArrowTopRightOnSquareIcon"
+										@click="view.openCopy(session.id)"
 									>
-										<span class="sr-only">More actions</span>
-										<EllipsisHorizontalIcon class="size-4" aria-hidden="true" />
-									</MenuButton>
-									<AppMenuItems width="w-52">
+										Open a copy
+									</AppMenuItem>
+									<AppMenuItem
+										v-if="view.copyHere"
+										:icon="DocumentDuplicateIcon"
+										@click="view.copyHere(session.id)"
+									>
+										Copy to this browser
+									</AppMenuItem>
+									<AppMenuItem
+										:icon="ArrowDownTrayIcon"
+										@click="download(session)"
+									>
+										Download
+									</AppMenuItem>
+									<template
+										v-if="
+											local &&
+											session.status !== 'open' &&
+											session.kind !== 'home'
+										"
+									>
 										<AppMenuItem
-											v-if="
-												view.openCopy &&
-												(pushed || session.status !== 'open')
-											"
-											:icon="ArrowTopRightOnSquareIcon"
-											@click="view.openCopy(session.id)"
+											v-if="session.status === 'archived'"
+											:icon="ArrowUturnLeftIcon"
+											@click="local.unarchive(session.id)"
 										>
-											Open a copy
+											Unarchive
 										</AppMenuItem>
 										<AppMenuItem
-											v-if="view.copyHere"
-											:icon="DocumentDuplicateIcon"
-											@click="view.copyHere(session.id)"
+											v-else
+											:icon="ArchiveBoxArrowDownIcon"
+											@click="local.archive(session.id)"
 										>
-											Copy to this browser
+											Archive
 										</AppMenuItem>
+										<div class="menu-separator" />
 										<AppMenuItem
-											:icon="ArrowDownTrayIcon"
-											@click="download(session)"
+											:icon="TrashIcon"
+											danger
+											@click="confirmDelete(session)"
 										>
-											Download
+											Delete…
 										</AppMenuItem>
-										<template
-											v-if="
-												local &&
-												session.status !== 'open' &&
-												session.kind !== 'home'
-											"
-										>
-											<AppMenuItem
-												v-if="session.status === 'archived'"
-												:icon="ArrowUturnLeftIcon"
-												@click="local.unarchive(session.id)"
-											>
-												Unarchive
-											</AppMenuItem>
-											<AppMenuItem
-												v-else
-												:icon="ArchiveBoxArrowDownIcon"
-												@click="local.archive(session.id)"
-											>
-												Archive
-											</AppMenuItem>
-											<div class="menu-separator" />
-											<AppMenuItem
-												:icon="TrashIcon"
-												danger
-												@click="confirmDelete(session)"
-											>
-												Delete…
-											</AppMenuItem>
-										</template>
-									</AppMenuItems>
-								</Menu>
-							</div>
-						</li>
-					</ul>
-				</section>
-			</div>
+									</template>
+								</AppMenuItems>
+							</Menu>
+						</div>
+					</li>
+				</ul>
+			</section>
+		</div>
 
-			<div v-else-if="ready" class="card mt-6">
-				<EmptyState
-					v-if="search"
-					:icon="MagnifyingGlassIcon"
-					title="No matching sessions"
-					:description="`No session or saved tab matches “${search}”.`"
-				>
-					<template #actions>
-						<AppButton size="sm" @click="search = ''">Clear search</AppButton>
-					</template>
-				</EmptyState>
-				<EmptyState
-					v-else
-					:icon="BookmarkIcon"
-					:title="showArchived ? 'Nothing archived' : 'No sessions yet'"
-					:description="
-						pushed
-							? `${pushed.name} hasn't pushed any sessions.`
-							: 'Save your open tabs as a session to come back to them later.'
-					"
-				/>
-			</div>
-		</template>
+		<div v-else-if="ready" class="card mt-6">
+			<EmptyState
+				v-if="search"
+				:icon="MagnifyingGlassIcon"
+				title="No matching sessions"
+				:description="`No session or saved tab matches “${search}”.`"
+			>
+				<template #actions>
+					<AppButton size="sm" @click="search = ''">Clear search</AppButton>
+				</template>
+			</EmptyState>
+			<EmptyState
+				v-else
+				:icon="BookmarkIcon"
+				:title="showArchived ? 'Nothing archived' : 'No sessions yet'"
+				:description="
+					pushed
+						? `${pushed.name} hasn't pushed any sessions.`
+						: 'Save your open tabs as a session to come back to them later.'
+				"
+			/>
+		</div>
 	</div>
 </template>

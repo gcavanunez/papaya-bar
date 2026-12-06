@@ -32,7 +32,7 @@ describe('device state', () => {
 	it('loads what is stored, ignoring anything malformed', async () => {
 		fake.storage.set(DEVICE_KEY, { openSessionId: 'trip', stray: 1 })
 		expect((await chromeDevice()).get()).toEqual({ ...DEVICE_DEFAULTS, openSessionId: 'trip' })
-		fake.storage.set(DEVICE_KEY, { openSessionId: 42, adoptLive: 'yes', browserId: 7 })
+		fake.storage.set(DEVICE_KEY, { openSessionId: 42, browserName: false, browserId: 7 })
 		expect((await chromeDevice()).get()).toEqual(DEVICE_DEFAULTS)
 		fake.storage.set(DEVICE_KEY, 'nonsense')
 		expect((await chromeDevice()).get()).toEqual(DEVICE_DEFAULTS)
