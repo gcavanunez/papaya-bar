@@ -8,7 +8,7 @@
  * change. A backup's index is plain JSON; files from before the plain store hold the
  * mergeable form, and still import.
  */
-import type { MergeableContent } from 'tinybase'
+import type { MergeableContent, Tables, Values } from 'tinybase'
 import { currentSessionId } from './actions'
 import type { MigrationResult } from '@papaya/features/sessions/library/migrate'
 import { makeCheckpoint, type SessionContent } from '@papaya/features/sessions/library/model'
@@ -37,10 +37,6 @@ export async function exportLibrary(lib: Library): Promise<LibraryBackup> {
 	const [tables, values] = lib.store.getContent()
 	return { index: { tables, values }, versions: Object.fromEntries(entries) }
 }
-
-type Cell = string | number | boolean | null
-type Tables = Record<string, Record<string, Record<string, Cell>>>
-type Values = Record<string, Cell>
 
 /** A backup's index as plain content: the plain form as it is, the mergeable form converted */
 function contentOf(index: LibraryBackup['index']): [Tables, Values] | undefined {
