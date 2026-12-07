@@ -97,12 +97,11 @@ const { settings, loadSettings } = useSettings()
 const { open: openPalette } = useCommandPalette()
 
 // The Filters panel opens from the top of the page next to its button, and scrolls when
-// the window is short. It moves with top/left (no transform) and its calendars are
-// fixed-position, so the scrolling panel never clips them.
+// the window is short. Its calendars are fixed-position, so the scrolling panel never
+// clips them.
 const { onMarker: onFiltersPanel, style: filtersPanelStyle } = useAnchoredPanel({
 	placement: 'bottom-end',
 	findButton: popoverButtonOf,
-	transform: false,
 })
 const calendarPopover = { positionFixed: true }
 
