@@ -20,6 +20,8 @@ const browserId = computed(() =>
 )
 
 watch(signedIn, (on) => on && void loadBrowsers(), { immediate: true })
+// Each switch opens the latest push the list knows; it's refreshed for the next one
+watch(browserId, () => signedIn.value && void loadBrowsers())
 
 const choices = computed<BrowserChoice[]>(() => {
 	const others = (browsers.value ?? []).filter((b) => !b.current && b.head)
@@ -44,5 +46,10 @@ const choices = computed<BrowserChoice[]>(() => {
 </script>
 
 <template>
-	<SessionsLibrary :key="browserId ?? ''" :browser-id="browserId" :choices="choices" />
+	<SessionsLibrary
+		:key="browserId ?? ''"
+		:browser-id="browserId"
+		:choices="choices"
+		:listed="browsers"
+	/>
 </template>

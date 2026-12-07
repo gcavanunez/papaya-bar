@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { SessionContent } from './library/model'
 import {
 	getCheckpointData,
@@ -9,7 +9,7 @@ import {
 } from './library/store'
 import { UNKNOWN_SCHEMA_ERROR } from './library/upgrade'
 import type { PushInfo } from '@papaya/protocol/promise'
-import { openPushedLibrary } from './pushed'
+import { forgetReadPushes, openPushedLibrary } from './pushed'
 
 const content = (...urls: string[]): SessionContent => ({
 	tabs: urls.map((url) => ({
@@ -47,11 +47,14 @@ function fakeServer(schemaVersion = 4) {
 		'k-trip': content('https://flights.example'),
 	}
 	const asked: string[][] = []
+	const reads: string[] = []
 	return {
 		asked,
+		reads,
 		api: {
 			read: async (id: string) => {
 				expect(id).toBe('psh_2')
+				reads.push(id)
 				return {
 					push,
 					index: {
@@ -97,6 +100,8 @@ function fakeServer(schemaVersion = 4) {
 }
 
 describe("another browser's library, as it pushed it", () => {
+	beforeEach(() => forgetReadPushes())
+
 	it('lists its sessions, open as that browser had them', async () => {
 		const { api } = fakeServer()
 		const { lib, push: pushed } = await openPushedLibrary(api, 'psh_2')
@@ -123,6 +128,19 @@ describe("another browser's library, as it pushed it", () => {
 		expect(server.asked).toEqual([['c-trip']])
 		expect((await getCheckpointData(lib, 'k-trip'))?.tabs).toHaveLength(1)
 		expect(server.asked).toEqual([['c-trip'], ['k-trip']])
+	})
+
+	it('opens a push read before at once, without asking the server again', async () => {
+		const server = fakeServer()
+		const first = await openPushedLibrary(server.api, 'psh_2')
+		first.lib.store.setCell('sessions', 'trip', 'name', 'Changed live')
+		const again = await openPushedLibrary(server.api, 'psh_2')
+		expect(server.reads).toEqual(['psh_2'])
+		// Each opens a library of its own: what changed in one isn't in the other
+		expect(getSession(again.lib, 'trip')?.name).toBe('Trip')
+		forgetReadPushes()
+		await openPushedLibrary(server.api, 'psh_2')
+		expect(server.reads).toEqual(['psh_2', 'psh_2'])
 	})
 
 	it('is refused when a newer Papaya pushed it', async () => {

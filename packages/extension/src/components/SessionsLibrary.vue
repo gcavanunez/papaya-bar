@@ -18,11 +18,16 @@ import {
 	getSession,
 	getSessionData,
 } from '@papaya/features/sessions/library/store'
-import { liveSocketUrl, syncApi } from '@papaya/protocol/promise'
+import { liveSocketUrl, syncApi, type BrowserInfo } from '@papaya/protocol/promise'
 import { followLive } from '@papaya/features/sessions/live'
 import { openPushedLibrary } from '@papaya/features/sessions/pushed'
 
-const props = defineProps<{ browserId?: string; choices: BrowserChoice[] }>()
+const props = defineProps<{
+	browserId?: string
+	choices: BrowserChoice[]
+	/** Your browsers as the switcher lists them, each with its latest push */
+	listed?: ReadonlyArray<BrowserInfo> | null
+}>()
 const router = useRouter()
 const choices = toRef(props, 'choices')
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -40,7 +45,9 @@ if (!props.browserId) {
 				const { server, token } = sync.connection.value
 				if (!token) throw new Error('Sign in on Account to see your other browsers')
 				const api = syncApi(server, token)
-				const browser = (await api.browsers()).find((b) => b.id === browserId)
+				// The list the switcher shows already names its latest push: open that at once
+				const listed = props.listed ?? (await api.browsers())
+				const browser = listed.find((b) => b.id === browserId)
 				if (!browser) throw new Error("That browser isn't one of yours")
 				if (!browser.head) throw new Error(`${browser.name} hasn't pushed yet`)
 				browserName = browser.name

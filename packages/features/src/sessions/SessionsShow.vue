@@ -446,7 +446,7 @@ function confirmDelete() {
 						Back to now
 					</AppButton>
 				</div>
-				<PushedNotice v-else-if="pushed" :pushed="pushed" />
+				<PushedNotice v-else-if="pushed" :pushed="pushed" :name="pushed.name" />
 				<template v-else-if="isOpen && local">
 					<component :is="local.parts.UnlinkedBanner" />
 					<p

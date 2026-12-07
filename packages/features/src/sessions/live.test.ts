@@ -1,9 +1,9 @@
 import { effectScope, nextTick } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PushInfo } from '@papaya/protocol/promise'
 import type { Content } from 'tinybase'
 import { followLive, isNewer, liveContent, readLive, type LiveIndex } from './live'
-import { openPushedLibrary } from './pushed'
+import { forgetReadPushes, openPushedLibrary } from './pushed'
 import { pushedView } from './view'
 
 const push: PushInfo = {
@@ -53,6 +53,7 @@ describe('a live library', () => {
 })
 
 describe('following another browser', () => {
+	beforeEach(() => forgetReadPushes())
 	const api = {
 		read: async () => ({
 			push,

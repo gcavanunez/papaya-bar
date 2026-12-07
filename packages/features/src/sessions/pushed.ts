@@ -19,6 +19,28 @@ export interface PushedLibrary {
 
 const READ_ONLY = "Another browser's sessions can't be changed from here"
 
+/**
+ * Pushes read lately, by id. A push never changes, so going back to a browser shows its
+ * push again at once, without asking the server. A few are kept; a failed read isn't.
+ */
+const reads = new Map<string, ReturnType<SyncApi['read']>>()
+const READS_KEPT = 8
+
+function readPush(api: Pick<SyncApi, 'read'>, pushId: string): ReturnType<SyncApi['read']> {
+	let read = reads.get(pushId)
+	if (!read) {
+		read = api.read(pushId)
+		read.catch(() => reads.delete(pushId))
+		reads.set(pushId, read)
+		const oldest = reads.keys().next().value
+		if (reads.size > READS_KEPT && oldest !== undefined) reads.delete(oldest)
+	}
+	return read
+}
+
+/** Forget the pushes read, as when someone else signs in */
+export const forgetReadPushes = () => reads.clear()
+
 /** Saved tabs by id, read from the server the first time they're wanted, then kept */
 function serverBlobs(readEntries: SyncApi['readEntries']): ContentBlobs {
 	const cache = new Map<string, SessionContent>()
@@ -50,7 +72,7 @@ export async function openPushedLibrary(
 	api: Pick<SyncApi, 'read' | 'readEntries'>,
 	pushId: string,
 ): Promise<PushedLibrary> {
-	const { push, index } = await api.read(pushId)
+	const { push, index } = await readPush(api, pushId)
 	const device = memoryDevice()
 	await device.set({ openSessionId: push.openSessionId })
 	const lib: Library = {
