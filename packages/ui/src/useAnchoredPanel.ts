@@ -4,6 +4,13 @@
  * preferred side and flips when there's no room, slides to stay on screen, and is
  * capped to the space left (the panel scrolls inside).
  *
+ * The panel is placed with top and left, never a transform. Its open animation scales
+ * it (the `scale` property), which the browser applies on top of any transform, around
+ * the panel's spot before the transform moved it: a panel placed with a transform grows
+ * from the page's top-left, sliding toward its button as it opens. Placed with top and
+ * left, it grows out of the corner nearest its button. (And a fixed-position pop-up
+ * inside it, a date picker, isn't trapped in it.)
+ *
  * Put `<span :ref="onMarker" hidden />` inside the panel: the panel only exists while
  * open, and the marker reports it. `findButton` gets from the panel to its button.
  */
@@ -26,11 +33,6 @@ export function useAnchoredPanel(options: {
 	findButton: (panel: HTMLElement) => HTMLElement | null
 	/** Tallest the panel gets, in pixels; it never exceeds the space on screen */
 	maxHeight?: number
-	/**
-	 * Move the panel with top/left instead of a transform. Needed when the panel holds
-	 * a fixed-position pop-up (a date picker): a transform would trap it inside.
-	 */
-	transform?: boolean
 }) {
 	const panel = shallowRef<HTMLElement | null>(null)
 	const button = shallowRef<HTMLElement | null>(null)
@@ -56,7 +58,7 @@ export function useAnchoredPanel(options: {
 		placement: computed(() => toValue(options.placement)),
 		// Recompute from scratch each time the panel opens
 		open: computed(() => !!panel.value),
-		transform: options.transform ?? true,
+		transform: false,
 		middleware: [
 			offset(6),
 			flip({ padding: EDGE }),
