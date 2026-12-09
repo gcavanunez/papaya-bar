@@ -7,6 +7,7 @@
  * read-only: in the extension when you pick that browser, and on papaya-sync's dashboard.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { differenceInCalendarDays, format } from 'date-fns'
 import { Menu, MenuButton } from '@headlessui/vue'
 import {
@@ -26,9 +27,11 @@ import {
 import { toast } from 'vue-sonner'
 import { useLibraryView } from './view'
 import { useGlobalConfirm } from '@papaya/ui/useGlobalConfirm'
-import { pluralize, recencyBucket, timeAgo } from '../format'
+import { getDisplayUrl, pluralize, recencyBucket, timeAgo } from '../format'
+import Highlighted from './Highlighted.vue'
+import { hasWords, querySearch, searchOf, searchWords, tabMatches, withSearch } from './search'
 import { readSessionFile, type SessionFile } from './library/sessionFile'
-import { parsePreview, type SessionContent } from './library/model'
+import { parsePreview, type SavedTab, type SessionContent } from './library/model'
 import type { SessionSummary } from './library/store'
 import { button } from '@papaya/ui/button'
 import AppButton from '@papaya/ui/AppButton.vue'
@@ -70,35 +73,43 @@ let slowTimer: ReturnType<typeof setTimeout> | undefined
 onMounted(() => (slowTimer = setTimeout(() => (slow.value = true), 200)))
 onBeforeUnmount(() => clearTimeout(slowTimer))
 
-const search = ref('')
+// The search is kept in the page's address, so coming back to the list finds it again
+const route = useRoute()
+const router = useRouter()
+const search = ref(searchOf(route.query))
+watch(search, (q) => void router.replace({ query: querySearch(route.query, q) }))
+const words = computed(() => searchWords(search.value))
 const showArchived = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
-const query = computed(() => search.value.trim().toLowerCase())
 
 // ---------- Searching inside sessions ----------
-// Tab text lives in each session's content, loaded the first time you search
+// Tabs live in each session's content, loaded the first time you search
 
-const tabText = ref(new Map<string, string[]>())
+/** Searching the tabs too, not only names: from two letters */
+const searchingTabs = computed(() => words.value.join('').length >= 2)
+/** Matching tabs listed under a session; the rest are a click away, on its page */
+const LISTED = 3
+const tabsOf = ref(new Map<string, SavedTab[]>())
+const contentsKey = computed(() => sessions.value.map((s) => s.contentId).join())
 let loadedFor = ''
-watch(query, async (q) => {
-	if (q.length < 2) return
-	const key = sessions.value.map((s) => s.contentId).join()
-	if (key === loadedFor) return
-	loadedFor = key
-	const library_ = await library()
-	const heads = sessions.value.filter((s) => s.contentId)
-	const data = await library_.blobs.getMany(heads.map((s) => s.contentId))
-	tabText.value = new Map(
-		heads.map((s) => [
-			s.id,
-			(data.get(s.contentId)?.tabs ?? []).map((t) => `${t.title} ${t.url}`.toLowerCase()),
-		]),
-	)
-})
+watch(
+	[searchingTabs, contentsKey],
+	async ([on, key]) => {
+		if (!on || key === loadedFor) return
+		loadedFor = key
+		const library_ = await library()
+		const heads = sessions.value.filter((s) => s.contentId)
+		const data = await library_.blobs.getMany(heads.map((s) => s.contentId))
+		if (loadedFor !== key) return
+		tabsOf.value = new Map(heads.map((s) => [s.id, data.get(s.contentId)?.tabs ?? []]))
+	},
+	{ immediate: true },
+)
 
 interface Row {
 	session: SessionSummary
-	matches: number
+	/** Its tabs that match the search */
+	found: SavedTab[]
 	icons: { favIconUrl: string; url: string }[]
 }
 
@@ -106,17 +117,13 @@ const rows = computed<Row[]>(() =>
 	sessions.value
 		.filter((s) => (showArchived.value ? s.status === 'archived' : s.status !== 'archived'))
 		.map((session) => {
-			const nameMatch =
-				!query.value ||
-				`${session.name} ${session.description}`.toLowerCase().includes(query.value)
-			const matches =
-				query.value.length >= 2
-					? (tabText.value.get(session.id) ?? []).filter((t) => t.includes(query.value))
-							.length
-					: 0
-			return { session, matches, icons: parsePreview(session.preview), nameMatch }
+			const nameMatch = hasWords(`${session.name} ${session.description}`, words.value)
+			const found = searchingTabs.value
+				? (tabsOf.value.get(session.id) ?? []).filter((tab) => tabMatches(tab, words.value))
+				: []
+			return { session, found, icons: parsePreview(session.preview), nameMatch }
 		})
-		.filter((row) => row.nameMatch || row.matches > 0),
+		.filter((row) => row.nameMatch || row.found.length > 0),
 )
 
 /** "Open now" first, then by when each session was last used */
@@ -255,141 +262,190 @@ async function onFileChange(event: Event) {
 					class="card dark:divide-vercel-accents-2/60 divide-y divide-slate-100 overflow-clip"
 				>
 					<li
-						v-for="{ session, matches, icons } in section.rows"
+						v-for="{ session, found, icons } in section.rows"
 						:key="session.id"
-						class="dark:hover:bg-vercel-accents-1 group relative flex items-center gap-4 px-4 py-3 transition-colors hover:bg-slate-50"
+						class="dark:hover:bg-vercel-accents-1 group relative px-4 py-3 transition-colors hover:bg-slate-50"
 					>
-						<div class="flex w-[4.5rem] shrink-0 -space-x-1.5">
-							<span
-								v-if="session.kind === 'home'"
-								class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
-							>
-								<HomeIcon class="size-3.5 text-slate-400" aria-hidden="true" />
-							</span>
-							<span
-								v-for="(icon, index) in icons"
-								:key="index"
-								class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
-							>
-								<TabFavicon :src="icon.favIconUrl" :url="icon.url" />
-							</span>
-						</div>
-
-						<div class="min-w-0 flex-1">
-							<router-link
-								:to="view.sessionRoute(session.id)"
-								class="block truncate text-sm font-medium text-slate-900 after:absolute after:inset-0 focus-visible:outline-none dark:text-white"
-							>
-								{{ session.name }}
-							</router-link>
-							<p
-								class="dark:text-vercel-accents-5 mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500"
-							>
-								<span>{{ pluralize(session.tabCount, 'tab') }}</span>
-								<span aria-hidden="true">·</span>
-								<time :title="exact(lastUsed(session))">
-									{{
-										session.status === 'open'
-											? pushed
-												? 'open there'
-												: 'open now'
-											: relative(lastUsed(session))
-									}}
-								</time>
-								<template v-if="session.description">
-									<span aria-hidden="true">·</span>
-									<span class="truncate">{{ session.description }}</span>
-								</template>
-							</p>
-						</div>
-
-						<span
-							v-if="matches"
-							class="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
-						>
-							{{ pluralize(matches, 'match', 'matches') }}
-						</span>
-
-						<div class="relative z-10 flex shrink-0 items-center gap-1">
-							<span
-								v-if="session.status === 'open'"
-								class="bg-papaya-900/10 text-papaya-900 rounded-full px-2 py-0.5 text-[11px] font-medium"
-							>
-								Open
-							</span>
-							<AppButton
-								v-else-if="local && session.status !== 'archived'"
-								size="sm"
-								:title="`Switch to ${session.name}: ${openSession?.name ?? 'the open session'} is saved and closed`"
-								@click="local.switchTo(session.id)"
-							>
-								<ArrowsRightLeftIcon class="size-3.5" aria-hidden="true" />
-								Switch to
-							</AppButton>
-							<Menu as="div" class="relative">
-								<MenuButton
-									:class="button({ intent: 'ghost', size: 'sm', square: true })"
-									title="More"
+						<div class="flex items-center gap-4">
+							<div class="flex w-[4.5rem] shrink-0 -space-x-1.5">
+								<span
+									v-if="session.kind === 'home'"
+									class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
 								>
-									<span class="sr-only">More actions</span>
-									<EllipsisHorizontalIcon class="size-4" aria-hidden="true" />
-								</MenuButton>
-								<AppMenuItems width="w-52">
-									<AppMenuItem
-										v-if="
-											view.openCopy && (pushed || session.status !== 'open')
-										"
-										:icon="ArrowTopRightOnSquareIcon"
-										@click="view.openCopy(session.id)"
-									>
-										Open a copy
-									</AppMenuItem>
-									<AppMenuItem
-										v-if="view.copyHere"
-										:icon="DocumentDuplicateIcon"
-										@click="view.copyHere(session.id)"
-									>
-										Copy to this browser
-									</AppMenuItem>
-									<AppMenuItem
-										:icon="ArrowDownTrayIcon"
-										@click="download(session)"
-									>
-										Download
-									</AppMenuItem>
-									<template
-										v-if="
-											local &&
-											session.status !== 'open' &&
-											session.kind !== 'home'
-										"
-									>
-										<AppMenuItem
-											v-if="session.status === 'archived'"
-											:icon="ArrowUturnLeftIcon"
-											@click="local.unarchive(session.id)"
-										>
-											Unarchive
-										</AppMenuItem>
-										<AppMenuItem
-											v-else
-											:icon="ArchiveBoxArrowDownIcon"
-											@click="local.archive(session.id)"
-										>
-											Archive
-										</AppMenuItem>
-										<div class="menu-separator" />
-										<AppMenuItem
-											:icon="TrashIcon"
-											danger
-											@click="confirmDelete(session)"
-										>
-											Delete…
-										</AppMenuItem>
+									<HomeIcon class="size-3.5 text-slate-400" aria-hidden="true" />
+								</span>
+								<span
+									v-for="(icon, index) in icons"
+									:key="index"
+									class="dark:border-vercel-accents-2 flex size-7 items-center justify-center rounded-full border border-slate-200 bg-white dark:bg-black"
+								>
+									<TabFavicon :src="icon.favIconUrl" :url="icon.url" />
+								</span>
+							</div>
+
+							<div class="min-w-0 flex-1">
+								<router-link
+									:to="withSearch(view.sessionRoute(session.id), search)"
+									class="block truncate text-sm font-medium text-slate-900 after:absolute after:inset-0 focus-visible:outline-none dark:text-white"
+								>
+									<Highlighted :text="session.name" :words="words" />
+								</router-link>
+								<p
+									class="dark:text-vercel-accents-5 mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500"
+								>
+									<span>{{ pluralize(session.tabCount, 'tab') }}</span>
+									<span aria-hidden="true">·</span>
+									<time :title="exact(lastUsed(session))">
+										{{
+											session.status === 'open'
+												? pushed
+													? 'open there'
+													: 'open now'
+												: relative(lastUsed(session))
+										}}
+									</time>
+									<template v-if="session.description">
+										<span aria-hidden="true">·</span>
+										<span class="truncate">{{ session.description }}</span>
 									</template>
-								</AppMenuItems>
-							</Menu>
+								</p>
+							</div>
+
+							<span
+								v-if="found.length"
+								class="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+							>
+								{{ pluralize(found.length, 'match', 'matches') }}
+							</span>
+
+							<div class="relative z-10 flex shrink-0 items-center gap-1">
+								<span
+									v-if="session.status === 'open'"
+									class="bg-papaya-900/10 text-papaya-900 rounded-full px-2 py-0.5 text-[11px] font-medium"
+								>
+									Open
+								</span>
+								<AppButton
+									v-else-if="local && session.status !== 'archived'"
+									size="sm"
+									:title="`Switch to ${session.name}: ${openSession?.name ?? 'the open session'} is saved and closed`"
+									@click="local.switchTo(session.id)"
+								>
+									<ArrowsRightLeftIcon class="size-3.5" aria-hidden="true" />
+									Switch to
+								</AppButton>
+								<Menu as="div" class="relative">
+									<MenuButton
+										:class="
+											button({ intent: 'ghost', size: 'sm', square: true })
+										"
+										title="More"
+									>
+										<span class="sr-only">More actions</span>
+										<EllipsisHorizontalIcon class="size-4" aria-hidden="true" />
+									</MenuButton>
+									<AppMenuItems width="w-52">
+										<AppMenuItem
+											v-if="
+												view.openCopy &&
+												(pushed || session.status !== 'open')
+											"
+											:icon="ArrowTopRightOnSquareIcon"
+											@click="view.openCopy(session.id)"
+										>
+											Open a copy
+										</AppMenuItem>
+										<AppMenuItem
+											v-if="view.copyHere"
+											:icon="DocumentDuplicateIcon"
+											@click="view.copyHere(session.id)"
+										>
+											Copy to this browser
+										</AppMenuItem>
+										<AppMenuItem
+											:icon="ArrowDownTrayIcon"
+											@click="download(session)"
+										>
+											Download
+										</AppMenuItem>
+										<template
+											v-if="
+												local &&
+												session.status !== 'open' &&
+												session.kind !== 'home'
+											"
+										>
+											<AppMenuItem
+												v-if="session.status === 'archived'"
+												:icon="ArrowUturnLeftIcon"
+												@click="local.unarchive(session.id)"
+											>
+												Unarchive
+											</AppMenuItem>
+											<AppMenuItem
+												v-else
+												:icon="ArchiveBoxArrowDownIcon"
+												@click="local.archive(session.id)"
+											>
+												Archive
+											</AppMenuItem>
+											<div class="menu-separator" />
+											<AppMenuItem
+												:icon="TrashIcon"
+												danger
+												@click="confirmDelete(session)"
+											>
+												Delete…
+											</AppMenuItem>
+										</template>
+									</AppMenuItems>
+								</Menu>
+							</div>
 						</div>
+
+						<!-- The tabs that match, to open from here; the rest on the session's page -->
+						<ul
+							v-if="found.length"
+							role="list"
+							class="mt-2 space-y-px pl-[5.125rem]"
+							:aria-label="`Tabs in ${session.name} that match`"
+						>
+							<li v-for="(tab, index) in found.slice(0, LISTED)" :key="index">
+								<a
+									:href="tab.url"
+									target="_blank"
+									rel="noreferrer"
+									:title="tab.url"
+									class="dark:hover:bg-vercel-accents-2 relative z-10 flex items-center gap-2 rounded-md px-1.5 py-1 text-xs hover:bg-slate-100"
+								>
+									<TabFavicon :src="tab.favIconUrl" :url="tab.url" />
+									<span
+										class="dark:text-vercel-accents-7 min-w-0 truncate text-slate-700"
+									>
+										<Highlighted
+											:text="tab.title || getDisplayUrl(tab.url)"
+											:words="words"
+										/>
+									</span>
+									<span
+										class="dark:text-vercel-accents-5 ml-auto hidden max-w-[16rem] shrink-0 truncate text-slate-400 sm:block"
+									>
+										<Highlighted
+											:text="getDisplayUrl(tab.url)"
+											:words="words"
+										/>
+									</span>
+								</a>
+							</li>
+							<li v-if="found.length > LISTED">
+								<router-link
+									:to="withSearch(view.sessionRoute(session.id), search)"
+									class="relative z-10 inline-block rounded-md px-1.5 py-1 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300"
+								>
+									{{ found.length - LISTED }} more in {{ session.name }} →
+								</router-link>
+							</li>
+						</ul>
 					</li>
 				</ul>
 			</section>

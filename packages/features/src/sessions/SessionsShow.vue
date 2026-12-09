@@ -6,9 +6,12 @@
  *
  * Another browser's session (useLibraryView) shows the same way, read-only: its tabs and
  * History, to open here or copy over, but not to change.
+ *
+ * Its tabs can be searched (`q` in the address keeps it): coming from a search on the
+ * Sessions list, the page opens showing the tabs that matched.
  */
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { format } from 'date-fns'
 import { toast } from 'vue-sonner'
 import { Menu, MenuButton } from '@headlessui/vue'
@@ -21,6 +24,7 @@ import {
 	ChevronRightIcon,
 	DocumentDuplicateIcon,
 	EllipsisHorizontalIcon,
+	MagnifyingGlassIcon,
 	PencilIcon,
 	TrashIcon,
 	XMarkIcon,
@@ -46,11 +50,15 @@ import AppInput from '@papaya/ui/forms/AppInput.vue'
 import AppTextarea from '@papaya/ui/forms/AppTextarea.vue'
 import EmptyState from '@papaya/ui/EmptyState.vue'
 import PageHeader from '@papaya/ui/PageHeader.vue'
+import SearchInput from '@papaya/ui/forms/SearchInput.vue'
+import Highlighted from './Highlighted.vue'
 import PushedNotice from './PushedNotice.vue'
+import { hasWords, querySearch, searchOf, searchWords, tabMatches } from './search'
 import TabFavicon from '../TabFavicon.vue'
 import { groupDot } from '../groupColors'
 
 const props = defineProps<{ uid: string }>()
+const route = useRoute()
 const router = useRouter()
 const { triggerConfirm } = useGlobalConfirm()
 const view = useLibraryView()
@@ -209,7 +217,15 @@ function commitGroupRename() {
 
 // ---------- Layout: windows, then groups and loose tabs in strip order ----------
 
-type Block = { kind: 'group'; group: SavedGroup; tabs: SavedTab[] } | { kind: 'tab'; tab: SavedTab }
+type Block =
+	| {
+			kind: 'group'
+			group: SavedGroup
+			tabs: SavedTab[]
+			/** How many tabs the group has, when a search shows only some */
+			total: number
+	  }
+	| { kind: 'tab'; tab: SavedTab }
 
 const windows = computed(() => {
 	const d = shown.value
@@ -220,8 +236,10 @@ const windows = computed(() => {
 		const blocks = byWindow.get(tab.windowId) ?? []
 		const group = groups.get(tab.groupId)
 		const last = blocks.at(-1)
-		if (group && last?.kind === 'group' && last.group.id === group.id) last.tabs.push(tab)
-		else if (group) blocks.push({ kind: 'group', group, tabs: [tab] })
+		if (group && last?.kind === 'group' && last.group.id === group.id) {
+			last.tabs.push(tab)
+			last.total++
+		} else if (group) blocks.push({ kind: 'group', group, tabs: [tab], total: 1 })
 		else blocks.push({ kind: 'tab', tab })
 		byWindow.set(tab.windowId, blocks)
 	}
@@ -231,6 +249,36 @@ const windows = computed(() => {
 		blocks,
 	}))
 })
+
+// ---------- Searching its tabs ----------
+
+const filter = ref(searchOf(route.query))
+watch(filter, (q) => void router.replace({ query: querySearch(route.query, q) }))
+const filterWords = computed(() => searchWords(filter.value))
+
+/**
+ * The windows as searched: tabs whose title and address hold every word, and whole groups
+ * whose name does. A window with none isn't shown.
+ */
+const visibleWindows = computed(() => {
+	const words = filterWords.value
+	const all = windows.value.map((win) => ({ ...win, shown: win.count }))
+	if (!words.length) return all
+	return all
+		.map((win) => {
+			const blocks = win.blocks.flatMap((block): Block[] => {
+				if (block.kind === 'tab') return tabMatches(block.tab, words) ? [block] : []
+				const tabs = hasWords(block.group.title, words)
+					? block.tabs
+					: block.tabs.filter((tab) => tabMatches(tab, words))
+				return tabs.length ? [{ ...block, tabs }] : []
+			})
+			const shown = blocks.reduce((n, b) => n + (b.kind === 'group' ? b.tabs.length : 1), 0)
+			return { ...win, blocks, shown }
+		})
+		.filter((win) => win.shown > 0)
+})
+const matched = computed(() => visibleWindows.value.reduce((n, win) => n + win.shown, 0))
 
 // ---------- History ----------
 
@@ -462,7 +510,24 @@ function confirmDelete() {
 					undo it.
 				</p>
 
-				<section v-for="win in windows" :key="win.label" class="card overflow-clip">
+				<div v-if="shown?.tabs.length" class="flex flex-wrap items-center gap-3">
+					<div class="w-full max-w-sm">
+						<SearchInput
+							v-model="filter"
+							size="sm"
+							:placeholder="`Search these ${pluralize(shown.tabs.length, 'tab')}…`"
+						/>
+					</div>
+					<p
+						v-if="filterWords.length"
+						class="dark:text-vercel-accents-5 text-xs text-slate-500"
+						aria-live="polite"
+					>
+						{{ matched }} of {{ pluralize(shown.tabs.length, 'tab') }} match
+					</p>
+				</div>
+
+				<section v-for="win in visibleWindows" :key="win.label" class="card overflow-clip">
 					<h2
 						class="dark:border-vercel-accents-2 dark:bg-vercel-accents-1 flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-medium"
 					>
@@ -470,7 +535,11 @@ function confirmDelete() {
 						<span
 							class="dark:text-vercel-accents-5 font-normal tabular-nums text-slate-500"
 						>
-							{{ pluralize(win.count, 'tab') }}
+							{{
+								win.shown === win.count
+									? pluralize(win.count, 'tab')
+									: `${win.shown} of ${pluralize(win.count, 'tab')}`
+							}}
 						</span>
 					</h2>
 					<ul
@@ -495,10 +564,17 @@ function confirmDelete() {
 										@blur="commitGroupRename"
 									/>
 									<span v-else class="text-sm font-semibold">
-										{{ block.group.title || 'Unnamed group' }}
+										<Highlighted
+											:text="block.group.title || 'Unnamed group'"
+											:words="filterWords"
+										/>
 									</span>
 									<span class="dark:text-vercel-accents-5 text-xs text-slate-500">
-										{{ pluralize(block.tabs.length, 'tab') }}
+										{{
+											block.tabs.length === block.total
+												? pluralize(block.total, 'tab')
+												: `${block.tabs.length} of ${pluralize(block.total, 'tab')}`
+										}}
 									</span>
 									<div
 										v-if="canEdit"
@@ -541,12 +617,18 @@ function confirmDelete() {
 											class="min-w-0 flex-1 truncate text-sm hover:underline"
 											:title="tab.url"
 										>
-											{{ tab.title || getDisplayUrl(tab.url) }}
+											<Highlighted
+												:text="tab.title || getDisplayUrl(tab.url)"
+												:words="filterWords"
+											/>
 										</a>
 										<span
 											class="dark:text-vercel-accents-5 hidden max-w-[16rem] truncate text-xs text-slate-400 sm:block"
 										>
-											{{ getDisplayUrl(tab.url) }}
+											<Highlighted
+												:text="getDisplayUrl(tab.url)"
+												:words="filterWords"
+											/>
 										</span>
 										<AppButton
 											v-if="canEdit"
@@ -572,12 +654,18 @@ function confirmDelete() {
 									class="min-w-0 flex-1 truncate text-sm hover:underline"
 									:title="block.tab.url"
 								>
-									{{ block.tab.title || getDisplayUrl(block.tab.url) }}
+									<Highlighted
+										:text="block.tab.title || getDisplayUrl(block.tab.url)"
+										:words="filterWords"
+									/>
 								</a>
 								<span
 									class="dark:text-vercel-accents-5 hidden max-w-[16rem] truncate text-xs text-slate-400 sm:block"
 								>
-									{{ getDisplayUrl(block.tab.url) }}
+									<Highlighted
+										:text="getDisplayUrl(block.tab.url)"
+										:words="filterWords"
+									/>
 								</span>
 								<AppButton
 									v-if="canEdit"
@@ -595,6 +683,18 @@ function confirmDelete() {
 						</template>
 					</ul>
 				</section>
+				<div v-if="shown?.tabs.length && filterWords.length && !matched" class="card">
+					<EmptyState
+						compact
+						:icon="MagnifyingGlassIcon"
+						title="No tab matches"
+						:description="`No tab ${selected ? 'in this checkpoint' : 'here'} has “${filter.trim()}” in its title or address.`"
+					>
+						<template #actions>
+							<AppButton size="sm" @click="filter = ''">Clear search</AppButton>
+						</template>
+					</EmptyState>
+				</div>
 				<div v-if="shown && !shown.tabs.length" class="card">
 					<EmptyState
 						compact
