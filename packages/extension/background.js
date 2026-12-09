@@ -3,6 +3,7 @@ import { HOME_ID, getOpenSessionId, listSessions } from '@papaya/features/sessio
 import { createAutosaver } from './src/lib/library/autosave'
 import { createLibraryWriter } from './src/lib/library/writer'
 import { createSyncWorker } from './src/lib/sync/worker'
+import { copyActiveTabLink } from './src/lib/links'
 
 // The only writer of the sessions library; pages send it library.* messages
 const library = createLibraryWriter()
@@ -202,22 +203,6 @@ function handleOpenPage() {
 	})
 }
 
-function handleCopyLink() {
-	// chrome.action.openPopup()
-	chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
-		const tab = tabs[0]
-		const text = `${tab.title}\n${tab.url}`
-		chrome.tabs.sendMessage(
-			tab.id,
-			{
-				message: 'copyText',
-				textToCopy: text,
-			},
-			function (_response) {},
-		)
-	})
-}
-
 function handleScreenshotArea() {
 	getCurrentTab().then((tab) => {
 		chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' }, (dataURI) => {
@@ -254,7 +239,7 @@ chrome.commands.onCommand.addListener((command, openedTab) => {
 			handleOpenPage()
 			break
 		case 'copy-link':
-			handleCopyLink()
+			void copyActiveTabLink()
 			break
 		case 'screenshot-area':
 			handleScreenshotArea()

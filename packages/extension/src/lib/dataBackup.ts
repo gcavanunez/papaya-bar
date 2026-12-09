@@ -11,8 +11,7 @@
 import { OLD_SCHEMA_ERROR } from '@papaya/features/sessions/library/upgrade'
 import { exportLibrary, type LibraryBackup } from '@/lib/library/backup'
 import { getLibrary, sendCommand } from '@/lib/library/client'
-
-const SETTINGS_KEY = 'chonching-tabs-settings'
+import { SETTINGS_KEY } from '@/lib/settings'
 
 export interface BackupFile {
 	app: 'papaya-bar'

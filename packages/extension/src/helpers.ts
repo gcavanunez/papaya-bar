@@ -1,5 +1,6 @@
 import { Tab, LookUpTab, SaveableTab } from './types'
-import { copyToClipboard, formatTabAsMarkdown } from './utils'
+import { formatLink } from './lib/links'
+import { copyToClipboard } from './utils'
 
 type moveToTypes = 'window_container' | 'group_container'
 
@@ -47,17 +48,8 @@ export const moveTabTo = (
 	}
 }
 
-export const copyLink = (tab: Pick<Tab, 'title' | 'url'>, useMarkdown = false) => {
-	let text: string
-	
-	if (useMarkdown) {
-		text = formatTabAsMarkdown(tab)
-	} else {
-		text = `${tab.title}\n${tab.url}`
-	}
-	
-	copyToClipboard(text)
-}
+export const copyLink = (tab: Pick<Tab, 'title' | 'url'>, useMarkdown = false) =>
+	copyToClipboard(formatLink(tab, useMarkdown))
 
 export const closeTab = (tabs: Tab[]) => {
 	const ids: number[] = []
@@ -70,7 +62,7 @@ export const closeTab = (tabs: Tab[]) => {
 }
 
 export const goTo = (tab: Tab) => {
-	chrome.tabs.query({}, function(tabs) {
+	chrome.tabs.query({}, function (tabs) {
 		if (tabs.length) {
 			if (tab.id && tabs.find((row) => row.id == tab.id)) {
 				chrome.windows.update(tab.windowId, { focused: true })
