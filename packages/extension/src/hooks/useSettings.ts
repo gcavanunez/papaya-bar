@@ -1,23 +1,11 @@
 import { ref, watch } from 'vue'
+import { DEFAULT_SETTINGS, SETTINGS_KEY, readSettings, type Settings } from '@/lib/settings'
 
-interface Settings {
-	copyLinksInMarkdownFormat: boolean
-}
-
-const defaultSettings: Settings = {
-	copyLinksInMarkdownFormat: false,
-}
-
-const SETTINGS_STORAGE_KEY = 'chonching-tabs-settings'
-
-const settings = ref<Settings>({ ...defaultSettings })
+const settings = ref<Settings>({ ...DEFAULT_SETTINGS })
 
 const loadSettings = async () => {
 	try {
-		const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY)
-		if (stored[SETTINGS_STORAGE_KEY]) {
-			settings.value = { ...defaultSettings, ...stored[SETTINGS_STORAGE_KEY] }
-		}
+		settings.value = await readSettings()
 	} catch (error) {
 		console.warn('Failed to load settings:', error)
 	}
@@ -25,7 +13,7 @@ const loadSettings = async () => {
 
 const saveSettings = async () => {
 	try {
-		await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings.value })
+		await chrome.storage.local.set({ [SETTINGS_KEY]: settings.value })
 	} catch (error) {
 		console.warn('Failed to save settings:', error)
 	}
