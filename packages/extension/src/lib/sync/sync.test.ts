@@ -332,6 +332,59 @@ describe('pushing from the worker', () => {
 		expect((fake.storage.get(CONNECTION_KEY) as { token: string }).token).toBe('')
 	})
 
+	it("a push whose answer was lost: the next carries on from it, as this browser's own", async () => {
+		await add('Trip', 'https://flights.com')
+		await connect()
+		const first = state().head
+		await add('Taxes', 'https://irs.gov')
+		server.loseNextReply()
+		const lost = await worker.push()
+		// The server took it, but this browser never heard
+		expect(lost).toMatchObject({ kind: 'failed', problem: { kind: 'offline' } })
+		const taken = server.latest(browserId)!
+		expect(taken.parent).toBe(first)
+		expect(state()).toMatchObject({ head: first, sent: { parent: first } })
+
+		await add('Work', 'https://jira.com')
+		const next = await worker.push()
+		expect(next.kind).toBe('pushed')
+		// It followed the push whose answer was lost, rather than calling it a copy's
+		expect(server.latest(browserId)!.parent).toBe(taken.id)
+		expect(state()).toMatchObject({
+			head: server.latest(browserId)!.id,
+			problem: null,
+			sent: null,
+		})
+	})
+
+	it('a copy that pushed after a lost answer is still a copy', async () => {
+		await add('Trip', 'https://flights.com')
+		await connect()
+		await add('Taxes', 'https://irs.gov')
+		server.loseNextReply()
+		await worker.push()
+		// Another copy of this profile pushes on top of it
+		server.pushElsewhere(browserId)
+		await add('Work', 'https://jira.com')
+		expect(await worker.push()).toMatchObject({ kind: 'failed', problem: { kind: 'stale' } })
+		expect(state().sent).toBeNull()
+	})
+
+	it('Continue as this browser carries on from its latest push, and pushes', async () => {
+		await add('Trip', 'https://flights.com')
+		await connect()
+		server.pushElsewhere(browserId)
+		await add('Taxes', 'https://irs.gov')
+		expect(await worker.push()).toMatchObject({ kind: 'failed', problem: { kind: 'stale' } })
+		const latest = server.latest(browserId)!.id
+		// It goes on changing while it waits
+		await add('Work', 'https://jira.com')
+
+		expect((await worker.commands.continueHere()).kind).toBe('pushed')
+		expect(server.latest(browserId)!.parent).toBe(latest)
+		expect(state()).toMatchObject({ head: server.latest(browserId)!.id, problem: null })
+	})
+
 	it('a copy of this browser pushed as it: waits, until started as a new browser', async () => {
 		await add('Trip', 'https://flights.com')
 		await connect()

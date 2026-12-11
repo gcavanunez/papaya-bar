@@ -13,6 +13,7 @@ import { VERSION_KEY_PREFIX } from '@/lib/library/blobs'
 import { readIndex } from '@/lib/library/persist'
 import { DEVICE_DEFAULTS, type DeviceState } from '@papaya/features/sessions/library/state'
 import { DEVICE_KEY } from '@/lib/library/state'
+import type { SentPush } from './state'
 import { createLibrary, referencedEntries } from '@papaya/features/sessions/library/store'
 import {
 	SyncApiError,
@@ -109,7 +110,14 @@ export async function uploadReferenced(
 	return (await uploadMissing(api, missing)) ? { ids, uploaded: missing.length } : null
 }
 
-export async function pushLibrary(api: SyncApi, last: Pushed): Promise<PushOutcome> {
+export async function pushLibrary(
+	api: SyncApi,
+	last: Pushed,
+	options: {
+		/** Hears each commit just before it goes, so a commit whose answer is lost can be told apart */
+		onSend?: (sent: SentPush) => Promise<void>
+	} = {},
+): Promise<PushOutcome> {
 	const stored = await readIndex()
 	if (!stored) return { kind: 'nothing' }
 	const device: DeviceState = {
@@ -129,8 +137,13 @@ export async function pushLibrary(api: SyncApi, last: Pushed): Promise<PushOutco
 	if (!sent) return { kind: 'changed' }
 	const { ids } = sent
 
-	const commit = () =>
-		api.commit({
+	const commit = async () => {
+		await options.onSend?.({
+			parent: last.head,
+			epoch: stored.epoch,
+			revision: stored.revision,
+		})
+		return api.commit({
 			parent: last.head || null,
 			name: device.browserName,
 			epoch: stored.epoch,
@@ -141,6 +154,7 @@ export async function pushLibrary(api: SyncApi, last: Pushed): Promise<PushOutco
 			// JSON, as everything a store holds is, though TinyBase's types allow any object
 			index: { tables, values } as PushRequest['index'],
 		})
+	}
 	let push: PushInfo
 	try {
 		push = await commit()

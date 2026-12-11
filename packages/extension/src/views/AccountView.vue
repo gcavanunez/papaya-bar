@@ -150,6 +150,31 @@ async function startAsNewBrowser() {
 	toast('This browser has a new id. Sign in again to push as a new browser.')
 }
 
+/** After a stale push: the push in between was this browser's own, whose answer was lost */
+function continueHere() {
+	const name = state.value.pushedName || 'this browser'
+	triggerConfirm(
+		async () => {
+			try {
+				const result = await sync.continueHere()
+				if (result.kind === 'failed') toast.error(result.problem.message)
+				else {
+					toast(`Pushing as ${name} again`)
+					void loadBrowsers()
+				}
+			} catch (e) {
+				toast.error(errorText(e))
+			}
+		},
+		{
+			title: `Continue as ${name}?`,
+			message: `Do this if no other copy of this Chrome profile pushes as ${name}: then the push in between was this browser's own, sent just before it lost its connection, and it carries on from there. If another copy does push, each would keep replacing the other's latest push; start this one as a new browser instead.`,
+			confirmLabel: 'Continue',
+			destructive: false,
+		},
+	)
+}
+
 const dot: Record<string, string> = {
 	pushed: 'bg-green-500',
 	behind: 'bg-amber-400',
@@ -320,13 +345,15 @@ onMounted(() => void sync.ready())
 								Chrome starts.
 							</p>
 						</div>
-						<AppButton
+						<div
 							v-if="state.problem?.kind === 'stale'"
-							intent="primary"
-							@click="startAsNewBrowser"
+							class="flex shrink-0 flex-wrap justify-end gap-2"
 						>
-							Start as a new browser
-						</AppButton>
+							<AppButton @click="continueHere">Continue as this browser</AppButton>
+							<AppButton intent="primary" @click="startAsNewBrowser">
+								Start as a new browser
+							</AppButton>
+						</div>
 						<AppButton v-else :disabled="pushing" @click="pushNow">
 							<ArrowUpTrayIcon class="size-4" aria-hidden="true" />
 							{{ pushing ? 'Pushing…' : 'Push now' }}
