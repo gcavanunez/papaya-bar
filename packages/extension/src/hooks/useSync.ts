@@ -13,6 +13,7 @@ import { SyncApiError, normalizeServer, syncApi, type BrowserInfo } from '@papay
 import { sendSync } from '@/lib/sync/client'
 import {
 	CONNECTION_DEFAULTS,
+	STALE_MESSAGE,
 	SYNC_DEFAULTS,
 	chromeConnection,
 	chromeSyncState,
@@ -108,7 +109,8 @@ export function useSync() {
 		const retry = state.value.nextAt
 			? ` Papaya tries again at ${clock(state.value.nextAt)}.`
 			: ''
-		return `${p.message.replace(/\.?$/, '.')}${retry}`
+		const message = p.kind === 'stale' ? STALE_MESSAGE : p.message
+		return `${message.replace(/\.?$/, '.')}${retry}`
 	})
 
 	const api = () => syncApi(connection.value.server, connection.value.token)
@@ -175,6 +177,7 @@ export function useSync() {
 		pushNow: () => sendSync('pushNow'),
 		signOut: () => sendSync('signOut'),
 		newIdentity: () => sendSync('newIdentity'),
+		continueHere: () => sendSync('continueHere'),
 		clock,
 	}
 }

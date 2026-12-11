@@ -12,9 +12,16 @@
 import { INDEX_KEY, readIndex } from '@/lib/library/persist'
 import { createLiveWriter, type LiveWriter } from './live'
 import { DEVICE_KEY, chromeDevice } from '@/lib/library/state'
-import { SyncApiError, syncApi, type Fetch } from '@papaya/protocol/promise'
+import {
+	SyncApiError,
+	syncApi,
+	type Fetch,
+	type PushInfo,
+	type SyncApi,
+} from '@papaya/protocol/promise'
 import { pushLibrary, type PushOutcome } from './push'
 import {
+	STALE_MESSAGE,
 	SYNC_DEFAULTS,
 	chromeConnection,
 	chromeSyncState,
@@ -48,12 +55,7 @@ function problemOf(error: unknown): SyncProblem {
 				kind: 'signed-out',
 				message: 'This browser was signed out (from another browser, or on the server)',
 			}
-		if (error.tag === 'StalePush')
-			return {
-				kind: 'stale',
-				message:
-					'Another copy of this browser pushed as it since (a copied Chrome profile?). Start this one as a new browser to keep pushing.',
-			}
+		if (error.tag === 'StalePush') return { kind: 'stale', message: STALE_MESSAGE }
 		return { kind: 'server', message: error.message }
 	}
 	return { kind: 'server', message: error instanceof Error ? error.message : String(error) }
@@ -73,7 +75,32 @@ export interface SyncCommands {
 	signOut(): Promise<void>
 	/** For a copied profile: a new browser id, signed out, to sign in again as a new browser */
 	newIdentity(): Promise<void>
+	/**
+	 * After a stale push, when no other copy pushes as this browser: the push in between was
+	 * its own, whose answer never came back. Carry on from its latest push, and push.
+	 */
+	continueHere(): Promise<PushResult>
 }
+
+/** The state of having last pushed this push */
+const pushedAs = (push: PushInfo | null | undefined) => ({
+	head: push?.id ?? '',
+	pushedEpoch: push?.epoch ?? '',
+	pushedRevision: push?.revision ?? 0,
+	pushedName: push?.name ?? '',
+	pushedAt: push ? Date.parse(push.at) : 0,
+})
+
+/** This browser's latest push, as the server has it */
+const latestPush = async (api: SyncApi) =>
+	(await api.browsers()).find((browser) => browser.current)?.head ?? null
+
+/**
+ * The server answered, so nothing sent is left unknown: it took it or refused it. (An answer
+ * from something in between, a proxy, says nothing about what the server did.)
+ */
+const answered = (error: unknown) =>
+	error instanceof SyncApiError && error.status > 0 && !error.tag.startsWith('Http')
 
 export function createSyncWorker(
 	options: {
@@ -156,6 +183,24 @@ export function createSyncWorker(
 	}
 	const changed = () => serial(planAfterChange)
 
+	/**
+	 * The last push sent never got its answer (the laptop slept, the network dropped). If the
+	 * server took it, it's this browser's latest push, not a copy's: carry on from it. It's
+	 * that push only if it follows the same push and holds the same index, which no copy's does.
+	 */
+	async function adoptLostPush(api: SyncApi) {
+		const { state } = await ready()
+		const { sent } = state.get()
+		if (!sent) return
+		const latest = await latestPush(api)
+		const own =
+			!!latest &&
+			(latest.parent ?? '') === sent.parent &&
+			latest.epoch === sent.epoch &&
+			latest.revision === sent.revision
+		await state.set(own ? { ...pushedAs(latest), sent: null } : { sent: null })
+	}
+
 	/** `check`: asked for by hand, so even with nothing to push, make sure the token still works */
 	async function pushOnce(check = false): Promise<PushResult> {
 		const { connection, state } = await ready()
@@ -170,22 +215,34 @@ export function createSyncWorker(
 		const api = syncApi(c.server, c.token, options.fetchImpl)
 		let outcome: PushOutcome
 		try {
+			await adoptLostPush(api)
 			let tries = 0
 			do {
 				const s = state.get()
-				outcome = await pushLibrary(api, {
-					head: s.head,
-					epoch: s.pushedEpoch,
-					revision: s.pushedRevision,
-					name: s.pushedName,
-				})
+				outcome = await pushLibrary(
+					api,
+					{
+						head: s.head,
+						epoch: s.pushedEpoch,
+						revision: s.pushedRevision,
+						name: s.pushedName,
+					},
+					{ onSend: (sent) => state.set({ sent }) },
+				)
 			} while (outcome.kind === 'changed' && ++tries < 3)
 			if (check && outcome.kind === 'unchanged') await api.me()
 		} catch (error) {
 			const problem = problemOf(error)
 			return serial(async () => {
 				const failures = state.get().failures + 1
-				await state.set({ pushing: false, attemptAt: now(), problem, failures })
+				await state.set({
+					pushing: false,
+					attemptAt: now(),
+					problem,
+					failures,
+					// Unanswered, what was sent may have been taken: the next push finds out
+					...(answered(error) ? { sent: null } : {}),
+				})
 				if (problem.kind === 'signed-out') await connection.set({ token: '' })
 				if (problem.kind === 'offline' || problem.kind === 'server')
 					await plan(now() + RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]!)
@@ -205,7 +262,14 @@ export function createSyncWorker(
 					pushedAt: at,
 				})
 			}
-			await state.set({ pushing: false, attemptAt: at, problem: null, failures: 0 })
+			// Every commit it sent was answered
+			await state.set({
+				pushing: false,
+				attemptAt: at,
+				problem: null,
+				failures: 0,
+				sent: null,
+			})
 			// Changes made while it pushed go in the next one
 			if (await behind()) await planAfterChange()
 			return done
@@ -224,19 +288,11 @@ export function createSyncWorker(
 		async connect({ server, token, email, browserId }) {
 			const { connection, state } = await ready()
 			// Signing in again as a browser that pushed before carries on from its latest push
-			const browsers = await syncApi(server, token, options.fetchImpl).browsers()
-			const head = browsers.find((browser) => browser.current)?.head
+			const head = await latestPush(syncApi(server, token, options.fetchImpl))
 			await serial(async () => {
 				const fresh: SyncConnection = { server, token, email, browserId, signedInAt: now() }
 				await connection.set(fresh)
-				await state.set({
-					...SYNC_DEFAULTS,
-					head: head?.id ?? '',
-					pushedEpoch: head?.epoch ?? '',
-					pushedRevision: head?.revision ?? 0,
-					pushedName: head?.name ?? '',
-					pushedAt: head ? Date.parse(head.at) : 0,
-				})
+				await state.set({ ...SYNC_DEFAULTS, ...pushedAs(head) })
 				await alarms().clear(PUSH_ALARM)
 			})
 			const pushed = await push()
@@ -244,6 +300,16 @@ export function createSyncWorker(
 			return pushed
 		},
 		pushNow: () => push(true),
+		async continueHere() {
+			const { connection, state } = await ready()
+			const c = connection.get()
+			if (!c.token) return { kind: 'off' }
+			const head = await latestPush(syncApi(c.server, c.token, options.fetchImpl))
+			await serial(() =>
+				state.set({ ...pushedAs(head), problem: null, failures: 0, sent: null }),
+			)
+			return push()
+		},
 		async signOut() {
 			const { connection, state } = await ready()
 			const c = connection.get()

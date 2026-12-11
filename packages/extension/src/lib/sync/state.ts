@@ -70,6 +70,26 @@ export interface SyncState {
 	nextAt: number
 	/** A push is under way */
 	pushing: boolean
+	/**
+	 * The push last sent whose answer hasn't come: what it followed and the index it held.
+	 * If the answer never comes (the laptop slept mid-push), the server may have taken it;
+	 * the next push checks, and carries on from it rather than calling it a copy's.
+	 */
+	sent: SentPush | null
+}
+
+/**
+ * What a stale push means, in Papaya's words: shown from what's stored now, so a browser that
+ * stopped on an older build reads the current words beside the current choices
+ */
+export const STALE_MESSAGE =
+	"Something pushed as this browser since its last push here: another copy of it (a copied Chrome profile?), or this browser itself, if a push's answer never came back. Continue if it was this one; otherwise start this one as a new browser."
+
+export interface SentPush {
+	/** The push it followed; '' for the first */
+	parent: string
+	epoch: string
+	revision: number
 }
 
 export const SYNC_DEFAULTS: SyncState = {
@@ -83,6 +103,7 @@ export const SYNC_DEFAULTS: SyncState = {
 	failures: 0,
 	nextAt: 0,
 	pushing: false,
+	sent: null,
 }
 
 export function chromeConnection(

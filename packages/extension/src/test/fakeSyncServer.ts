@@ -25,6 +25,8 @@ export function fakeSyncServer() {
 	let seq = 0
 	/** Ids to pretend weren't stored when a commit comes, once */
 	let forget: string[] = []
+	/** Take the next push, then drop the connection before its answer, once */
+	let loseReply = false
 
 	const json = (body: unknown, status = 200) =>
 		new Response(JSON.stringify(body), {
@@ -112,6 +114,10 @@ export function fakeSyncServer() {
 			pushes.set(info.id, { ...info, index: structuredClone(push.index) })
 			browser.head = info.id
 			browser.name = push.name
+			if (loseReply) {
+				loseReply = false
+				throw new TypeError('Failed to fetch')
+			}
 			return json(info, 201)
 		}
 		return error(404, 'NotFound', `Nothing at ${url.pathname}`)
@@ -139,13 +145,18 @@ export function fakeSyncServer() {
 		setOffline: (value: boolean) => void (offline = value),
 		/** Lose these saved tabs just before the next commit, as if never uploaded */
 		forgetBeforeCommit: (ids: string[]) => void (forget = ids),
-		/** Another copy of a browser pushes as it */
+		/** Take the next push, then lose its answer, as when the laptop sleeps mid-push */
+		loseNextReply: () => void (loseReply = true),
+		/** Another copy of a browser pushes as it: the same library, on top of its latest push */
 		pushElsewhere(browserId: string) {
 			const browser = browsers.get(browserId)!
+			const last = pushes.get(browser.head!) ?? ({} as PushInfo)
 			const id = `psh_${++seq}`
 			pushes.set(id, {
-				...(pushes.get(browser.head!) ?? ({} as PushInfo)),
+				...last,
 				id,
+				parent: browser.head,
+				revision: (last.revision ?? 0) + 1,
 				index: { tables: {}, values: {} },
 			} as never)
 			browser.head = id
