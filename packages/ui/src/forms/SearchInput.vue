@@ -40,6 +40,7 @@ defineExpose({
 			class="dark:text-vercel-accents-4 size-4 shrink-0 text-slate-400"
 			aria-hidden="true"
 		/>
+		<!-- 16px on touch screens, as in `field` (styles.css), so iOS Safari doesn't zoom in on it -->
 		<input
 			ref="input"
 			v-model="model"
@@ -48,7 +49,7 @@ defineExpose({
 			autocomplete="off"
 			spellcheck="false"
 			:placeholder="placeholder"
-			class="dark:placeholder:text-vercel-accents-4 h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none dark:text-white"
+			class="dark:placeholder:text-vercel-accents-4 h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-ellipsis text-slate-900 placeholder:text-slate-400 focus:ring-0 focus:outline-none dark:text-white pointer-coarse:text-base"
 		/>
 		<slot name="trailing" />
 		<button
